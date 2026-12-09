@@ -1,0 +1,151 @@
+diff -ru a/python/aifol/search/rank.py b/python/aifol/search/rank.py
+--- a/python/aifol/search/rank.py	2026-11-29 19:50:14
++++ b/python/aifol/search/rank.py	2026-11-29 19:50:40
+@@ -104,13 +104,49 @@
+         return moves_out(cat["goal"], cat["kind"], cat["k"], cat["v"], cat["lemma"], cat["logp"], len(goals))
+ 
+ 
++class PriorRanker:
++    """Every legal move at score 0, plus a FramePrior's bonus on the INSTs; one
++    softmax per goal, best first (cs224v patch 11/29). With a zero bonus it is
++    UniformRanker, but the moves sorted by score, ties in the engine's order."""
++
++    def __init__(self, f: Formulas, prior):
++        self.f, self.prior, self.prior_seconds = f, prior, 0.0
++
++    def rank(self, goals: Goals) -> tuple[np.ndarray, ...]:
++        cols = {k: [] for k in ("goal", "kind", "k", "v", "lemma", "logp")}
++        for i, g in enumerate(goals.formulas):
++            kinds = self.f.graph.kind[g]
++            ex, sk = np.flatnonzero(kinds == EXISTS), np.flatnonzero(kinds == AND)
++            w = goals.witnesses[i] if len(ex) else np.zeros(0, dtype=np.int64)
++            ni, ns, nc = len(ex) * len(w), len(sk), int(goals.lemmas[i])
++            n = ni + ns + nc
++            ik, iv = np.repeat(ex, len(w)), np.tile(w, len(ex))
++            x = np.zeros(n)
++            tp = time.perf_counter()
++            x[:ni] = self.prior.bonus(g, ik, iv)
++            self.prior_seconds += time.perf_counter() - tp
++            logp = x - (np.logaddexp.reduce(x) if n else 0.0)
++            o = np.argsort(-logp, kind="stable")
++            cols["goal"].append(np.full(n, i))
++            cols["kind"].append(np.repeat([MoveKind.INST, MoveKind.SPLIT, MoveKind.CITE], [ni, ns, nc])[o])
++            cols["k"].append(np.concatenate([ik, sk, np.zeros(nc, dtype=np.int64)])[o])
++            cols["v"].append(np.concatenate([iv, np.zeros(ns + nc, dtype=np.int64)])[o])
++            cols["lemma"].append(np.concatenate([np.zeros(ni + ns, dtype=np.int64), np.arange(nc)])[o])
++            cols["logp"].append(logp[o])
++        cat = {k: np.concatenate(v) for k, v in cols.items()}
++        return moves_out(cat["goal"], cat["kind"], cat["k"], cat["v"], cat["lemma"], cat["logp"], len(goals))
++
++
+ class PolicyRanker:
+     """A trained policy's moves for each goal."""
+ 
+     def __init__(self, f: Formulas, model: Policy, *, top_k: int = 256, min_logp: float = -math.inf,
+-                 lemma_chunk: int = 2048, pairs: int = 1 << 19):
+-        """`pairs`: about how many (goal, lemma) pairs to score at once."""
++                 lemma_chunk: int = 2048, pairs: int = 1 << 19, prior=None):
++        """`pairs`: about how many (goal, lemma) pairs to score at once. `prior`: an
++        aifol.search.inst_prior.FramePrior whose bonus is added to the INST scores
++        (cs224v patch 11/29)."""
+         self.f, self.model = f, model
++        self.prior, self.prior_seconds = prior, 0.0
+         self.top_k, self.min_logp, self.pairs = top_k, min_logp, pairs
+         self.device = model.fresh.device
+         self.seconds = 0.0
+@@ -169,7 +205,7 @@
+ 
+         # Candidates, laid out as aifol.data.examples.build_batch lays them.
+         cols = {k: [] for k in ("inst_dec", "inst_k", "inst_v", "inst_w", "inst_feat", "wit_dec", "wit_v",
+-                                "split_dec", "split_k")}
++                                "split_dec", "split_k", "inst_bonus")}
+         n_wit = 0
+         for d, g in enumerate(goals.formulas):
+             w = goals.witnesses[d]
+@@ -183,6 +219,10 @@
+             cols["inst_k"].append(ik)
+             cols["inst_v"].append(iv)
+             cols["inst_feat"].append(feat)
++            if self.prior is not None:
++                tp = time.perf_counter()
++                cols["inst_bonus"].append(self.prior.bonus(g, ik, iv))
++                self.prior_seconds += time.perf_counter() - tp
+             cols["split_dec"].append(np.full(len(sk), d))
+             cols["split_k"].append(sk)
+         c_ = {k: np.concatenate(v) if v else np.zeros(0, dtype=np.int64) for k, v in cols.items()}
+@@ -202,6 +242,8 @@
+ 
+         wvec = model.witnesses(c, pad, goals.nv, c_["wit_dec"], c_["wit_v"])
+         inst = model.inst_scores(c, wvec, c_["inst_dec"], c_["inst_k"], c_["inst_w"], feat)
++        if self.prior is not None and len(c_["inst_bonus"]):
++            inst = inst + torch.as_tensor(c_["inst_bonus"], dtype=inst.dtype, device=dev)
+         split = model.split_scores(c, c_["split_dec"], c_["split_k"])
+         lemmas = int(goals.lemmas.max())
+         chunk = max(1, self.pairs * 64 // (b * max(width, 64)))
+diff -ru a/python/aifol/search/run.py b/python/aifol/search/run.py
+--- a/python/aifol/search/run.py	2026-11-29 19:50:14
++++ b/python/aifol/search/run.py	2026-11-29 19:50:40
+@@ -8,7 +8,12 @@
+     uv run python -m aifol.search.run --unit UNIT_DIR --part PART --policy CHECKPOINT [--budget N]
+         [--claims held-out|all] [--max N] [--restated] [--parallel N] [--device cuda:0]
+         [--mix EPSILON] [--top-k K] [--min-logp X] [--csv FILE] [--progress S]
++        [--prior A,B,C] [--prior-budget N] [--prior-dedup]
+ 
++--prior (cs224v patch 11/29, aifol/search/inst_prior.py): add A*newest + B*match + C*best
++nats to every INST candidate's score. With --policy uniform it ranks every move at 0 plus
++that bonus (PriorRanker) instead of UniformRanker.
++
+ A checkpoint's moves are mixed with the uniform policy's, --mix ε of the
+ probability spread over every legal move (mix_uniform in cpp/search/search.h),
+ so moves the policy ranks low or leaves out stay within reach.
+@@ -29,7 +34,8 @@
+ from aifol import _core
+ from aifol.data.examples import held_out, held_out_names
+ from aifol.model.policy import Policy
+-from aifol.search.rank import PolicyRanker, UniformRanker, run, runtime_formulas
++from aifol.search.inst_prior import FramePrior
++from aifol.search.rank import PolicyRanker, PriorRanker, UniformRanker, run, runtime_formulas
+ 
+ 
+ def main() -> None:
+@@ -51,12 +57,17 @@
+     ap.add_argument("--cache", type=Path, default=Path("data/cache"))
+     ap.add_argument("--csv", type=Path)
+     ap.add_argument("--progress", type=float, default=0.0, help="print progress every this many seconds")
++    ap.add_argument("--prior", default=None, help="A,B,C: INST prior weights in nats (inst_prior.FramePrior)")
++    ap.add_argument("--prior-budget", type=int, default=20000, help="unification steps per EXISTS and goal")
++    ap.add_argument("--prior-dedup", action="store_true", help="no match bonus for likely repeated instances")
+     args = ap.parse_args()
+ 
+     torch.backends.cuda.matmul.allow_tf32 = not args.fp32
+     t0 = time.perf_counter()
+     kw = {} if args.max is None else {"max_problems": args.max}
+     uniform = args.policy in ("uniform", "cpp-uniform")
++    weights = [float(x) for x in args.prior.split(",")] if args.prior else None
++    assert weights is None or (len(weights) == 3 and args.policy != "cpp-uniform"), "--prior A,B,C; not with cpp-uniform"
+     claims = args.claims
+     if claims == "held-out" and held_out_names(args.part) is not None:  # local patch (11/16): AIFOL_SPLIT
+         claims = "names:" + "\n".join(sorted(held_out_names(args.part)))
+@@ -68,15 +79,20 @@
+         rt.run_uniform()
+     else:
+         f = runtime_formulas(rt, args.cache, args.part)
++        prior = FramePrior(f.graph, *weights, budget=args.prior_budget, dedup=args.prior_dedup) if weights else None
+         if args.policy == "uniform":
+-            ranker = UniformRanker(f)
++            ranker = UniformRanker(f) if prior is None else PriorRanker(f, prior)
+         else:
+             min_logp = args.min_logp if args.min_logp is not None else -math.log(args.budget) - 4
+-            ranker = PolicyRanker(f, Policy.load(args.policy, args.device), top_k=args.top_k, min_logp=min_logp)
++            ranker = PolicyRanker(f, Policy.load(args.policy, args.device), top_k=args.top_k, min_logp=min_logp,
++                                  prior=prior)
+             print(f"policy {args.policy}: {len(f.lemma_statement)} lemmas embedded in {ranker.setup_seconds:.1f} s",
+                   flush=True)
+         stats = run(rt, f, ranker, args.progress)
+     mixed = "" if uniform or not args.mix else f", mixed {args.mix:g} uniform"
++    if weights:
++        mixed += (f", prior {args.prior} (budget {args.prior_budget}{', dedup' if args.prior_dedup else ''}: "
++                  f"{ranker.prior_seconds:.1f} s, {dict(prior.stats)})")
+     seconds = time.perf_counter() - t0
+ 
+     csv = args.csv.open("w") if args.csv else None

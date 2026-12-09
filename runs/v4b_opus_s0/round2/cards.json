@@ -1,0 +1,97 @@
+{
+ "weaknesses": {
+  "CITE in NAMED/BETA/CLASS goals: model picks INST instead of CITE (side effect of the INST kind-fix rules)": {
+   "name": "CITE in NAMED/BETA/CLASS goals: model picks INST instead of CITE (side effect of the INST kind-fix rules)",
+   "where_sql": "kind = 'CITE' and origin in ('NAMED','BETA','CLASS')",
+   "compare_sql": "kind = 'CITE' and origin not in ('NAMED','BETA','CLASS')",
+   "metric": "kind_nll",
+   "explanation": "On the discover half, CITE decisions in NAMED/BETA/CLASS theorems get kind_nll 1.93 (p_inst about 0.5, top kind INST in 34%), against 0.18 for CITE in MEET and other helper origins. Uniform lines at round 2 have about 0.64 on this slice, falling to 0.21 by round 8, so the kind choice can be learned. This line's adjust=false INST rules raised it to about 1.9, which makes the slice's nll 11.27 against 10.44 for uniform, even though our in-kind rank is better (5.40 vs 5.61). The confirm half flags NAMED, BETA and CLASS CITE as WORSE.",
+   "confirm": {
+    "slice": {
+     "decisions": 471,
+     "groups": 140,
+     "value": 2.3189802975449334
+    },
+    "rest": {
+     "decisions": 326,
+     "groups": 71,
+     "value": 0.23260162333785672
+    },
+    "gap": 2.0863786742070767,
+    "gap_ci95": [
+     1.8661845619886077,
+     2.326166153857364
+    ]
+   },
+   "confirm_rank": {
+    "slice": 5.362858938607812,
+    "comparison": 1.4931310621076859
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "named_beta_cite_kindfix": {
+   "s_per_step": 1.7511953599983827,
+   "gpu_peak_gb": 7.65,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 81,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 2 diagnosis. This line leads the uniform lines: diagnosis score 1.71 against 1.87–1.94 for the three seeds, selection score 1.63 against 1.79–1.86. Almost all of the lead comes from INST kind choice. The adjust=false INST old-formula rules cut INST kind_nll in every origin (MEET INST 0.32 vs 0.97 for uniform, NAMED 0.11 vs 0.41). MEET INST alone gains about 0.12 of score.\n\nSubmitted 1 weakness, accepted: CITE decisions in NAMED, BETA and CLASS theorems, where the model picks INST instead of CITE. kind_nll is 2.32 on the confirm half against 0.23 for CITE in other origins, gap +2.09, 95% interval [1.87, 2.33]. On discover the slice's kind_nll is 1.93 against about 0.64 for the uniform lines at round 2. Plain training brings it down to 0.21 by round 8, so the kind choice can be learned. This is the reverse side effect of the INST kind-fix rules. The slice's nll is 11.27 against 10.44 for uniform, even though our in-kind rank is better (5.40 vs 5.61). It costs about 0.05 of score across the NAMED, BETA and CLASS CITE cells, against INST gains of about 0.2.\n\nFor stage B:\n- **Main risk:** keep the INST kind-fix rules. Any fix for this weakness must be mild. One option is a CITE focus rule restricted to NAMED/BETA/CLASS with adjust=false and a mult of about 1.5. The first v4 line saw CITE ×3 leak heavily into INST kind_nll. Alternatively, ease the INST rules' mult a little.\n- The CITE kind problem is spread across all goal widths, so a goal_width limit would not narrow the slice usefully.\n\nLooked at and ruled out:\n- **MEET INST on the newest formula (k_from_end = 0):** the largest single slice, nll 1.76. It stays flat at about 1.73 under uniform training from round 0 to round 8, and the model already beats the symbolic baseline. There is little to gain; it looks like real ambiguity between near-equal witnesses.\n- **MEET INST on an old formula:** p_cite is still about 0.46 and kind_nll 1.5. The confirmed rules already target it and it is improving fast (nll 9.4 → 3.5 against 7.5 for uniform).\n- **NAMED/CLASS/BETA INST on an old formula:** in-kind rank is 4.65, still worse than the symbolic baseline for NAMED (3.9). It is already improving faster than under uniform (nll 6.8 vs 9.1) and was reported in round 0.\n- **SPLIT cells:** very small parts of the score. Nothing to do there.",
+  "B": "Plan for round 3: I kept all three base rules and added one focus rule.\n\nWhere we stand: this line leads the uniform lines. On the diagnosis set it scores 1.71 against 1.87–1.94 for the three uniform seeds, and on the selection set 1.63 against 1.79–1.86. Almost all of the lead comes from the adjust=false INST old-formula rules. inst_old_formula_kindfix and helper_inst_old_formula_kindfix_boost were both confirmed effective, at +1.21 and +1.37 kind_nll against uniform. MEET INST alone takes about 0.12 off the score. I left these rules alone. split_old_formula_kindfix was already weakened by the script to x2.236 and stays as it is.\n\nNew rule, named_beta_cite_kindfix:\n- **What it does:** CITE decisions in NAMED and BETA theorems are drawn 2.5 times as often, with adjust=false, so the model also learns that CITE is right more often there.\n- **What it targets:** the confirmed weakness. The INST rules pushed the move-kind choice toward INST in goals whose proof move is CITE. On the discover half, NAMED CITE kind_nll is 2.03 against 0.73 for uniform, and BETA CITE is 1.37 against 0.36. Fixing this is worth up to about 0.07 of score.\n- **Why it should be safe:** it moves only about 2% of draws (2.1% → 3.9%; CITE is 9.8% of all draws). The INST kind_nll this could hurt has room to spare: NAMED INST is at 0.11 against 0.41 for uniform, BETA INST at 0.09 against 0.40.\n- **Why CLASS is left out:** it has only 13 CITE decisions against 101 INST, so shifting its kind choice would cost more than it gains.\n- **Prediction:** on the slice of CITE decisions in NAMED and BETA, kind_nll improves by at least 0.4 more than it does for the uniform lines. Confidence 0.5.\n\nConsidered and not done:\n- **More NAMED theorems through a theorem rule:** NAMED CITE could gain, but its prediction slice would overlap the new rule's by about 80%, over the 20% limit. On top of the new rule it could also push the kind choice too far toward CITE.\n- **Weakening the INST rules:** they are where the lead comes from.\n\nWhat to check next round: whether NAMED and BETA INST kind_nll rises noticeably. If it does, the new rule should be weakened."
+ },
+ "focus_rules": {
+  "named_beta_cite_kindfix": {
+   "type": "focus",
+   "weakness": "CITE in NAMED/BETA/CLASS goals: model picks INST instead of CITE (side effect of the INST kind-fix rules)",
+   "hypothesis": "The adjust=false INST old-formula rules (x4, x8 for helpers) taught the model that INST is usually right in goals with old existentials; in NAMED and BETA goals that need a CITE it now puts p_CITE around 0.13 (NAMED CITE kind_nll 2.03 vs 0.73 uniform, BETA 1.37 vs 0.36). Drawing those CITE decisions 2.5x as often without logit adjustment shifts the kind prior back toward CITE in exactly these goals (~+0.9 logit) and also doubles in-kind lemma training where rank is still far from what uniform reaches by round 8 (5.4 vs 4.2). Draws move only from ~2% to ~4% of the total, so the INST leak should be small; NAMED/BETA INST kind_nll (0.11/0.09) has much headroom against the uniform lines (0.41/0.40). CLASS is left out: it has 13 CITE vs 101 INST decisions, so a kind shift there costs more than it gains.",
+   "condition": {
+    "origin": [
+     "BETA",
+     "NAMED"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('BETA', 'NAMED') and kind = 'CITE'",
+   "mult": 2.5,
+   "prediction": {
+    "slice_sql": "kind = 'CITE' and origin in ('NAMED','BETA')",
+    "metric": "kind_nll",
+    "at_least": 0.4
+   },
+   "adjust": false,
+   "confidence": 0.5,
+   "matched_share_before": 0.0207,
+   "plan_draws_by_kind": {
+    "INST": 0.4881,
+    "SPLIT": 0.4136,
+    "CITE": 0.0983
+   },
+   "matched_share_after": 0.0386
+  }
+ },
+ "theorem_rules": {}
+}

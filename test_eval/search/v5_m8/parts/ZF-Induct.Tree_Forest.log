@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 39 test claims in ZF-Induct.Tree_Forest
+policy <local test dir>/ckpt/v5_m8.pt: 88520 lemmas embedded in 13.6 s
+ZF-Induct.Tree_Forest: 0 of 38 claims proved and checked (0 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 1 restate a lemma, not searched; 286.7 s; 3003 batches, 40571 goals ranked, 209.5 s ranking, 1.0 s in the runtime

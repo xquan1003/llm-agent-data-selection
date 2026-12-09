@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 2 test claims in ZF-Coind.ECR
+policy <local test dir>/ckpt/v5_m8.pt: 90970 lemmas embedded in 11.3 s
+ZF-Coind.ECR: 0 of 2 claims proved and checked (0 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 109.7 s; 1001 batches, 2002 goals ranked, 31.3 s ranking, 0.1 s in the runtime

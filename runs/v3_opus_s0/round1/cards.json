@@ -1,0 +1,226 @@
+{
+ "weaknesses": {
+  "Helper-lemma INST on an older existential: model picks CITE instead of INST": {
+   "name": "Helper-lemma INST on an older existential: model picks CITE instead of INST",
+   "where_sql": "kind='INST' and k_from_end>0 and origin<>'NAMED'",
+   "compare_sql": "not (kind='INST' and k_from_end>0 and origin<>'NAMED') and kind in ('INST')",
+   "metric": "nll",
+   "explanation": "In helper proofs (MEET, BETA, CLASS, ARGS, SUBST...) where the human instantiates an existential that is not the newest formula, the model ranks it fine among INST moves (rank ~1.2, like newest INST) but puts most probability on CITE: ~76% of these decisions have a CITE as top move, kind_nll ~4.4 vs ~0.05 for newest helper INST, top1 0.11 vs 0.33. The model seems to have learned 'only the newest formula is acted on, otherwise cite'. The base plan only targets NAMED older INST (named_deep_inst), not helper ones.",
+   "confirm": {
+    "slice": {
+     "decisions": 400,
+     "groups": 75,
+     "value": 7.951003623008728
+    },
+    "rest": {
+     "decisions": 2716,
+     "groups": 156,
+     "value": 2.7798096028009818
+    },
+    "gap": 5.171194020207746,
+    "gap_ci95": [
+     4.19537119991223,
+     6.012302952481151
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.177756796815072,
+    "comparison": 1.722385985465688
+   }
+  },
+  "SPLIT on an older conjunction (not the newest formula)": {
+   "name": "SPLIT on an older conjunction (not the newest formula)",
+   "where_sql": "kind='SPLIT' and k_from_end>0",
+   "compare_sql": "not (kind='SPLIT' and k_from_end>0) and kind in ('SPLIT')",
+   "metric": "top1",
+   "explanation": "SPLIT is almost always top1 (0.99) when it acts on the newest formula, but when the human splits an older conjunction (k_from_end>0) top1 falls to ~0.66 and ~18% of the time the model's first choice is another kind (mostly CITE), kind_nll ~1.1 vs ~0.01. Same recency bias as older INST; worst in BETA helpers. No rule in the plan targets SPLIT.",
+   "confirm": {
+    "slice": {
+     "decisions": 215,
+     "groups": 68,
+     "value": 0.6651162790697674
+    },
+    "rest": {
+     "decisions": 3400,
+     "groups": 155,
+     "value": 0.9932352941176471
+    },
+    "gap": -0.32811901504787966,
+    "gap_ci95": [
+     -0.40852670950945125,
+     -0.2392345051741326
+    ]
+   },
+   "confirm_rank": {
+    "slice": 0.16868802536656352,
+    "comparison": 0.0034657359027997266
+   }
+  },
+  "NAMED INST on the newest existential: wrong kind and poor top1": {
+   "name": "NAMED INST on the newest existential: wrong kind and poor top1",
+   "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED'",
+   "compare_sql": "not (kind='INST' and k_from_end=0 and origin='NAMED') and kind in ('INST')",
+   "metric": "top1",
+   "explanation": "The harmed kind-check cell (NAMED INST kind_nll +0.17) sits largely in newest-existential INST of NAMED proofs: 18% of them now have a CITE as top move (rising to 38% late in the proof and where the instance closes literals), kind_nll 0.45 vs 0.05 for helper newest INST, top1 0.10 vs 0.33. Holds within n_inst bins (n_inst<3000: 0.18 vs 0.33; 3000-10000: 0.07 vs 0.28), so not only goal size. The log-rank over all moves got worse since round 0 (2.15->2.39 for closing instances early in the proof), consistent with named_cite_sqrt pushing CITE mass into NAMED goals; named_deep_inst's prediction only tracks older existentials.",
+   "confirm": {
+    "slice": {
+     "decisions": 739,
+     "groups": 154,
+     "value": 0.10825439783491204
+    },
+    "rest": {
+     "decisions": 2377,
+     "groups": 132,
+     "value": 0.24316365166175852
+    },
+    "gap": -0.1349092538268465,
+    "gap_ci95": [
+     -0.16857114207380053,
+     -0.10363749475325298
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.1860860871446857,
+    "comparison": 1.654852939356716
+   }
+  }
+ },
+ "rules": {
+  "helper_small_split_beta": {
+   "weakness": "SPLIT on an older conjunction (not the newest formula)",
+   "hypothesis": "The model learned a recency prior: act on the newest formula, otherwise CITE. Older-conjunction SPLITs are rare under uniform sampling because uniform draws are dominated by huge NAMED/CLASS proofs where only ~4% of SPLITs are on older formulas; in proofs with claim_tree_depth<30 it is ~15%, 30-100 ~6%. The worst cell is BETA (top1 0.43 vs ~0.8 elsewhere), and BETA's older SPLITs are almost all in proofs of depth<100. Drawing small/medium helper proofs (BETA x3, other non-MEET helpers x1, sqrt(n_split); ~33k theorems that uniform has barely sampled, 0.4 decisions each so far) enriches older-SPLIT examples several-fold with the full loss, so the model sees goals where the right move is SPLIT on a non-newest conjunction rather than a CITE, while also keeping the newest-SPLIT/INST/CITE kind choice in place. Untargeted training already moved the slice 0.55->0.68 (discover) in one round, so the slice is movable. NAMED is excluded so the rule is not exposed to the NAMED kind-check repair.",
+   "weight_sql": "case when origin='BETA' and n_split>0 and tree_depth<100 then 3*sqrt(n_split) when origin not in ('NAMED','BETA','MEET') and n_split>0 and tree_depth<100 then sqrt(n_split) else 0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "kind='SPLIT' and k_from_end>0",
+    "metric": "top1",
+    "at_least": 0.71,
+    "guard": {
+     "slice_sql": "kind='SPLIT' and k_from_end=0 and origin<>'NAMED'",
+     "metric": "top1",
+     "max_drop": 0.02
+    }
+   },
+   "confidence": 0.4,
+   "pool": {
+    "claims_with_weight": 28577,
+    "effective_claims": 18094,
+    "largest_claim_share": 0.00019616565307551434,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.4013,
+     "SPLIT": 0.5148,
+     "CITE": 0.084
+    },
+    "named_draws_by_kind": {
+     "INST": 0.0,
+     "SPLIT": 0.0,
+     "CITE": 0.0
+    }
+   }
+  },
+  "meet_inst_small": {
+   "weakness": "Helper-lemma INST on an older existential: model picks CITE instead of INST",
+   "hypothesis": "Helper older-existential INST decisions are ranked fine among INST moves but lose to CITE (kind_nll ~4.4, top1 ~0.11). Over half of them (115/216 on discover) are in MEET proofs, and 99 of those in proofs with claim_tree_depth<100, where ~17% of MEET INST decisions act on an older existential. MEET has 41k such theorems that uniform sampling has barely touched (0.42 decisions each), because uniform draws are dominated by the large NAMED/CLASS proofs. Drawing them with sqrt(n_inst) weight (full loss, ~40% INST / 52% SPLIT / 9% CITE decisions) multiplies the training examples where the right move is INST on a non-newest formula against competing CITEs, which should shift kind probability toward INST in these goals and raise top1 among all moves. Last round the slice's top1 already doubled (0.056->0.111 discover) with the comparison flat, so it is movable; the risk is that MEET newest INST (in the comparison) gains as much.",
+   "weight_sql": "case when origin='MEET' and n_inst>0 and tree_depth<100 then sqrt(n_inst) else 0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "kind='INST' and k_from_end>0 and origin<>'NAMED'",
+    "metric": "top1",
+    "at_least": 0.15,
+    "guard": {
+     "slice_sql": "kind='INST' and k_from_end=0 and origin='MEET'",
+     "metric": "top1",
+     "max_drop": 0.03
+    }
+   },
+   "confidence": 0.35,
+   "pool": {
+    "claims_with_weight": 41352,
+    "effective_claims": 35792,
+    "largest_claim_share": 0.00011599841067425174,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.3967,
+     "SPLIT": 0.5123,
+     "CITE": 0.091
+    },
+    "named_draws_by_kind": {
+     "INST": 0.0,
+     "SPLIT": 0.0,
+     "CITE": 0.0
+    }
+   }
+  }
+ },
+ "pilots": {},
+ "smoke": {
+  "helper_small_split_beta": {
+   "s_per_step": 1.5163341100007528,
+   "gpu_peak_gb": 5.76,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 78,
+   "baseline_s_per_step": 2.0000106930000037,
+   "ok": true,
+   "why": null
+  },
+  "meet_inst_small": {
+   "s_per_step": 1.5671461800011457,
+   "gpu_peak_gb": 5.09,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 76,
+   "baseline_s_per_step": 2.0000106930000037,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": {
+  "uniform_share": 0.555,
+  "rules": {
+   "named_cite_sqrt": 0.1,
+   "named_deep_inst": 0.075,
+   "meet_inst_small": 0.15,
+   "helper_small_split_beta": 0.12
+  },
+  "new": {
+   "meet_inst_small": 0.15,
+   "helper_small_split_beta": 0.12
+  },
+  "base": {
+   "named_cite_sqrt": 0.1,
+   "named_deep_inst": 0.075
+  },
+  "reason": "The base plan is fixed at 0.175. Neither new rule had a pilot, so each is capped at 0.20. Total: 0.175 + 0.27 for the new rules + 0.555 uniform = 1.\n- meet_inst_small, 0.15: It targets the choice between move kinds (helper INST on an older existential ranked fine among INST moves but losing to CITE; kind_nll about 4.4). That is the same kind of failure the kind check flagged on NAMED INST, so if the effect carries over to NAMED it may help there too. Its pool is large and spread out (about 36k effective theorems, largest theorem share 0.0001), and uniform has barely sampled it. Last round the slice already moved (top1 0.056 -> 0.111), so it can be moved. Confidence is modest (0.35), and the guard on MEET newest INST is a real risk, so the share is moderate rather than the cap.\n- helper_small_split_beta, 0.12: Its pool is also large and underexposed (about 18k effective theorems). The slice moved under untargeted training (0.55 -> 0.68), so a gain is plausible. It is set lower because this weakness is narrower (SPLIT on an older conjunction, worst in BETA, a helper origin) and less tied to the NAMED theorems the final test counts. Pushing SPLIT on older formulas could also disturb the kind choice elsewhere.\n- uniform, 0.555: Both new rules draw only helper theorems, which lowers the share of NAMED decisions in training. The kind check already reports NAMED INST kind_nll worse (+0.174). So I keep the uniform share well above 30%: it protects what the model already knows, and the repair moves 10% of it (about 0.056) to uniform sampling inside NAMED theorems with their natural mix of move kinds. Under these limits the new rules can be checked next round without risking much more harm to NAMED."
+ },
+ "rejected": [
+  {
+   "stage": "A",
+   "input": {
+    "name": "Helper CITE of a lemma that is rare in the part's training proofs",
+    "where_sql": "kind='CITE' and origin<>'NAMED' and lemma_cites_part<200",
+    "metric": "rank",
+    "explanation": "Persisting from round 0 with no rule in the plan (named_cite_sqrt draws only NAMED CITEs). Helper-lemma CITEs of lemmas cited <200 times in the part's training proofs have rank 4.43 (top10 0.25) vs 0.97 (top10 0.94) for frequent lemmas, at the same library size (~55k lemmas). It improved only 0.5 since round 0 while NAMED CITE improved 1.9. The model has memorised the few frequent helper lemmas but not the long tail."
+   },
+   "why": "not confirmed: on the confirm half the slice's rank is 3.585 against 3.580 for the comparison, gap +0.005, 95% interval [-0.559, +0.570] (need a gap of 0.5 with the interval excluding 0)"
+  },
+  {
+   "stage": "A",
+   "input": {
+    "name": "Helper CITE of a lemma that is rare in the part's training proofs",
+    "where_sql": "kind='CITE' and origin<>'NAMED' and lemma_cites_part<200",
+    "metric": "rank",
+    "explanation": "Persisting from round 0 with no rule in the plan (named_cite_sqrt draws only NAMED CITEs). Helper-lemma CITEs of lemmas cited <200 times in the part's training proofs have rank 4.43 (top10 0.25) vs 0.97 (top10 0.94) for frequent lemmas, at the same library size (~55k lemmas). It improved only 0.5 since round 0 while NAMED CITE improved 1.9. The model has memorised the few frequent helper lemmas but not the long tail."
+   },
+   "why": "not confirmed: on the confirm half the slice's rank is 3.585 against 3.580 for the comparison, gap +0.005, 95% interval [-0.543, +0.564] (need a gap of 0.5 with the interval excluding 0)"
+  }
+ ],
+ "dropped": [],
+ "summaries": {
+  "A": "Main finding: a recency bias. The model handles moves on the newest formula well, but when the human move acts on an older formula (k_from_end>0) the model often picks the wrong kind of move, usually a CITE. Three weaknesses were accepted:\n1. Helper-lemma INST on an older existential (kind='INST' and k_from_end>0 and origin<>'NAMED'), metric nll. Within INST moves these are ranked well, but about 76% of them have a CITE as the model's first choice (kind_nll about 4.4 against 0.05). Confirm half: nll 7.95 against 2.78. The plan's named_deep_inst rule only covers the NAMED cases.\n2. SPLIT on an older conjunction (kind='SPLIT' and k_from_end>0), metric top1. Confirm half: 0.665 against 0.993. It is worst in BETA helpers. No rule in the plan targets SPLIT.\n3. NAMED INST on the newest existential, metric top1. This is the harmed kind-check cell. About 18% of these decisions have a CITE as the model's first choice, rising to 38% late in the proof and where the instance closes literals. Confirm half: top1 0.108 against 0.243 for helper newest INST. The gap holds within n_inst bins, so it is not only goal size. The rank over all moves got worse since the previous model, which fits named_cite_sqrt pushing CITE probability into NAMED goals. named_deep_inst's check only looks at older existentials, so it would not see this.\nRefused: helper CITE of lemmas cited fewer than 200 times in the part (round-0 weakness, metric rank). On the discover half its rank was 4.43 against 0.97 for frequently cited helper lemmas. On the confirm half it was compared with all other CITE decisions, NAMED ones included, and the gap was +0.005. I meant to compare it only with frequently cited helper lemmas but left the comparison condition out by mistake. The two refusals are the same submission sent twice in one call block by mistake. Since that comparison was not tested, this weakness is neither confirmed nor ruled out.\nRuled out: SPLIT on the newest formula (top1 about 0.99), and NAMED CITE (already targeted by named_cite_sqrt, whose rank improved by 1.4).\nSuggestion: draw INST and SPLIT decisions on older formulas from all origins, and add weight to NAMED newest-existential INST, to offset the kind harm from the NAMED CITE rule.",
+  "B": "Submitted two helper-only rules (no NAMED draws, so the NAMED kind-check repair cannot judge them harmful_guard). (1) helper_small_split_beta for older-conjunction SPLIT: draws helper proofs with depth<100 (BETA x3, other non-MEET helpers x1, weight sqrt(n_split)), where older SPLITs are 3-4x more common (15% in depth<30 vs 4% in depth>=100) and where BETA, the worst cell (top1 0.43), keeps nearly all of them. Predicts top1 on the slice >=0.71 (confirm 0.665), with newest-SPLIT top1 not falling more than 0.02. Confidence 0.4. (2) meet_inst_small for helper older-existential INST picked as CITE: draws MEET proofs with depth<100 (41k theorems, barely sampled so far, weight sqrt(n_inst)), which hold over half of that slice. Predicts top1 on the slice >=0.15 (confirm ~0.11), with MEET newest-INST top1 not falling more than 0.03. Confidence 0.35. The draws are disjoint by origin (MEET only vs non-MEET) and the slices do not overlap. I wrote no rule for NAMED newest INST. Last round's deep NAMED INST draws did not move it (rank 2.45->2.40), and its error sits in very deep proofs with median rank 35 among INST moves; this round's 10% NAMED uniform repair targets that cell."
+ }
+}

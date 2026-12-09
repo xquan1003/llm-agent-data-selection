@@ -1,0 +1,16 @@
+claims in common: 2539
+ours:v5_m8 {'all': 140, 'searched': 2539, 'NAMED': '1 / 250', 'BETA': '119 / 579', 'MEET': '13 / 1236'}
+ours:v5_m8_pA {'all': 184, 'searched': 2539, 'NAMED': '2 / 250', 'BETA': '125 / 579', 'MEET': '54 / 1236'}
+ours:v5_m8_pA2 {'all': 158, 'searched': 2539, 'NAMED': '2 / 250', 'BETA': '122 / 579', 'MEET': '27 / 1236'}
+team:uniform {'all': 75, 'searched': 2539, 'NAMED': '1 / 250', 'BETA': '64 / 579', 'MEET': '10 / 1236'}
+team:u0_r8 {'all': 108, 'searched': 2539, 'NAMED': '1 / 250', 'BETA': '96 / 579', 'MEET': '10 / 1236'}
+ours:v5_m8 vs ours:v5_m8_pA: only A 10, only B 54, p = 0.0000
+ours:v5_m8 vs ours:v5_m8_pA2: only A 3, only B 21, p = 0.0003
+ours:v5_m8 vs team:uniform: only A 65, only B 0, p = 0.0000
+ours:v5_m8 vs team:u0_r8: only A 39, only B 7, p = 0.0000
+ours:v5_m8_pA vs ours:v5_m8_pA2: only A 36, only B 10, p = 0.0002
+ours:v5_m8_pA vs team:uniform: only A 109, only B 0, p = 0.0000
+ours:v5_m8_pA vs team:u0_r8: only A 84, only B 8, p = 0.0000
+ours:v5_m8_pA2 vs team:uniform: only A 83, only B 0, p = 0.0000
+ours:v5_m8_pA2 vs team:u0_r8: only A 57, only B 7, p = 0.0000
+team:uniform vs team:u0_r8: only A 0, only B 33, p = 0.0000

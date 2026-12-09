@@ -1,0 +1,2 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Multiset.2,Multiset.mcount_union,0,0,budget,1000,1208,22.839,0,82700

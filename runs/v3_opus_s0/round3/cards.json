@@ -1,0 +1,217 @@
+{
+ "weaknesses": {
+  "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT": {
+   "name": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+   "where_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+   "compare_sql": "not (origin='NAMED' and kind='INST' and goal_width>=300) and kind in ('INST')",
+   "metric": "top10",
+   "explanation": "In hand-written theorems, INST decisions taken deep into long proofs, where the goal has 300+ formulas (and so tens of thousands of INST candidates), get top10 0.09 / top1 0.01, against top10 0.48 / top1 0.13 for other NAMED INST decisions. The kind choice falls apart there: kind_nll is about 1.0 to 2.3 for the newest existential when goal_width>=300, against 0.08 to 0.19 below that. The model's first choice is CITE (or SPLIT) in about 140 of these decisions. Helper INST in equally wide goals still gets top1 0.24, and NAMED SPLIT/CITE in wide goals are fine, so this belongs to NAMED INST. This is the cell the kind check marks as harmed (NAMED INST kind_nll +0.14), and slice_history shows the slice's nll rising 6.40 -> 6.98 over the rounds while narrower NAMED INST improved. Compared like with like, against NAMED INST with goal_width<300.",
+   "confirm": {
+    "slice": {
+     "decisions": 218,
+     "groups": 57,
+     "value": 0.14220183486238533
+    },
+    "rest": {
+     "decisions": 2898,
+     "groups": 154,
+     "value": 0.7077294685990339
+    },
+    "gap": -0.5655276337366485,
+    "gap_ci95": [
+     -0.61861382950238,
+     -0.5033583227352004
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.4901716778347742,
+    "comparison": 1.5889470469136464
+   }
+  },
+  "NAMED CITE of a real (non-synthetic) library lemma": {
+   "name": "NAMED CITE of a real (non-synthetic) library lemma",
+   "where_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic",
+   "compare_sql": "not (kind='CITE' and origin='NAMED' and not lemma_synthetic) and kind in ('CITE')",
+   "metric": "rank",
+   "explanation": "The NAMED CITE weakness from round 0 is not covered by any rule now (named_cite_sqrt was dropped as harmful), and it sits almost entirely in citations of real library lemmas, not translation-generated schema instances. Discover: rank 4.73, top1 0.04, top10 0.23, median rank 151, against 2.6 rank for all other CITE decisions. Helper CITEs of non-synthetic lemmas get 2.16, and synthetic CITEs in NAMED proofs get 3.3. The gap holds when lemma frequency is controlled for (lemma_cites_part 10-1000: NAMED 2.1 to 3.8 against helper 1.1 to 2.9) and with candidate counts about the same (n_cite ~45k to 55k on both sides). slice_history: the slice improved under untargeted training (6.7 -> 4.6), but the comparison improved too (4.1 -> 2.6), so the gap stays at about 2.",
+   "confirm": {
+    "slice": {
+     "decisions": 235,
+     "groups": 109,
+     "value": 4.612710863537953
+    },
+    "rest": {
+     "decisions": 562,
+     "groups": 116,
+     "value": 2.670755058043998
+    },
+    "gap": 1.9419558054939552,
+    "gap_ci95": [
+     1.4820483855551356,
+     2.3510466136281463
+    ]
+   },
+   "confirm_rank": {
+    "slice": 4.612710863537953,
+    "comparison": 2.670755058043998
+   }
+  }
+ },
+ "rules": {
+  "named_wide_fullmix": {
+   "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+   "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural kind mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems whose widest goal has 300-1200 formulas (flat weight per theorem; size-weighted versions broke the memory/speed limits), with the full loss over all moves, gives decisions in wide NAMED goals in their natural kind mix, which should move kind probability back toward INST past width 300 and raise top10 among all moves. Modest confidence: goals wider than 1200 are not drawn, only part of each drawn theorem's decisions are at width>=300, the comparison (narrower NAMED INST) also gets some of these draws, in-kind rank over tens of thousands of candidates may be the binding limit, and the interval over 57 groups is wide.",
+   "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<1200 then 1.0 else 0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+    "metric": "top10",
+    "at_least": 0.18,
+    "guard": {
+     "slice_sql": "origin='NAMED' and kind='SPLIT'",
+     "metric": "top1",
+     "max_drop": 0.02
+    }
+   },
+   "confidence": 0.22,
+   "pool": {
+    "claims_with_weight": 2236,
+    "effective_claims": 2236,
+    "largest_claim_share": 0.000447227191413238,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.4774,
+     "SPLIT": 0.3922,
+     "CITE": 0.1304
+    },
+    "named_draws_by_kind": {
+     "INST": 0.4774,
+     "SPLIT": 0.3922,
+     "CITE": 0.1304
+    }
+   }
+  }
+ },
+ "pilots": {},
+ "smoke": {
+  "named_wide_fullmix": {
+   "s_per_step": 1.6426709199993639,
+   "gpu_peak_gb": 11.4,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 61,
+   "baseline_s_per_step": 1.5963876820000586,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": {
+  "uniform_share": 0.85,
+  "rules": {
+   "named_wide_fullmix": 0.15
+  },
+  "new": {
+   "named_wide_fullmix": 0.15
+  },
+  "base": {},
+  "reason": "The base plan is empty: both earlier NAMED rules were dropped (named_cite_sqrt as harmful, named_deep_inst for a kind-check harm on NAMED INST that cut its share below 0.05). named_wide_fullmix is the only new rule. It has no pilot, so its cap is 0.20. I give it 0.15 because its confidence is low (0.22) and its target is ambitious: NAMED INST top10 in goals of width >=300 has to rise from about 0.09 to at least 0.18, measured over only 57 groups, so the interval will be wide. Its design addresses the open problem directly. The previous rules trained on one kind at a time (CITE-only or INST-only) and taught the model 'CITE in wide NAMED goals'. This rule uses the full loss over the natural kind mix of NAMED proofs (INST 48%, SPLIT 39%, CITE 13%), the same direction as the kind-check repair. So it should help the NAMED INST kind choice, not hurt it. The smoke test passed with no OOM and only about 3% slower steps (1.64 vs 1.60 s/step). I don't give it the full 0.20 for three reasons: the guard on NAMED SPLIT top1 (about 0.99, max drop 0.02) leaves very little margin; the pool covers only 2236 theorems with flat weights, so a large share would repeat the same proofs often; and the record so far shows that heavily concentrated NAMED draws hurt the kind choice. Uniform gets the remaining 0.85, well above the 0.30 floor, to protect what the model already knows. The script moves 10% of it (0.085) into NAMED natural-mix sampling as the kind-check repair, which adds NAMED exposure in the same full-loss form as this rule."
+ },
+ "rejected": [
+  {
+   "stage": "A",
+   "input": {
+    "name": "BETA helper INST on the newest existential: poor top1",
+    "where_sql": "origin='BETA' and kind='INST' and k_from_end=0",
+    "metric": "top1",
+    "explanation": "In BETA helper proofs, INST on the newest existential gets top1 0.18 (238 decisions, 167 theorems on discover), against 0.39 for newest-existential INST in the other helper origins (MEET, CLASS, ARGS, ...). Kind choice is fine (kind_nll 0.01) and top10 is close (0.79 against 0.83), so the model narrows down to the right kind and nearly the right move but misses the exact witness. The gap stays when the closing-literal feature is controlled for: where the instance closes literals, BETA gets 0.21 against 0.49 elsewhere. Examples show long chains of nested existentials over beta-reduced set-builder terms, where the witness is an older variable. No rule in the plan targets BETA INST."
+   },
+   "why": "not confirmed: on the confirm half the slice's top1 is 0.194 against 0.237 for the comparison, gap -0.043, 95% interval [-0.086, +0.000] (need a gap of 0.1 with the interval excluding 0)"
+  },
+  {
+   "stage": "B",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 then sqrt(usable)*(1-300.0/max_width) else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.19,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.25,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and the very wide goals (>=300 formulas) occur only deep inside the largest NAMED proofs, which have been sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws that did happen were CITE-only or INST-only (kind-restricted), and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing the natural mix of those goals, where INST is ~49% of decisions, SPLIT ~39%, CITE ~13%. Drawing NAMED theorems with max_width>=300 (2576 theorems), weighted by sqrt(usable) times (1-300/max_width) as a proxy for the share of their decisions that sit in wide goals (~2/3), with the full loss over all moves, gives the model many wide-goal decisions in their natural kind mix, which should move kind probability back toward INST there and raise top10 among all moves; it also trains the in-kind ranking on goals with tens of thousands of INST candidates. Comparison (narrower NAMED INST and helper INST) is not drawn by this rule. Risk: the in-kind rank in such huge candidate sets may be the binding limit (rank barely moved over the rounds), so top10 may move less than 0.03."
+   },
+   "why": "smoke test: GPU memory peaked at 25.54 GB (limit 24 GB)"
+  },
+  {
+   "stage": "B",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<1200 then sqrt(usable)*(1-300.0/max_width) else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.19,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.25,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws that did happen were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems with 300<=max_width<1200 (2233 theorems; the widest ones are excluded because they broke the 24 GB memory limit), weighted by sqrt(usable)*(1-300/max_width) as a proxy for the share of their decisions in wide goals (~60%), with the full loss over all moves, gives many wide-goal decisions in their natural kind mix. That should move kind probability back toward INST there and raise top10 among all moves, and also train in-kind ranking over tens of thousands of INST candidates. The comparison (narrower NAMED INST, helper INST) is drawn much less by this rule. Risk: the in-kind rank in such huge candidate sets may be the binding limit (in-kind rank barely moved over the rounds), the slice's widest goals (>=1200) are not drawn, and with 218 decisions in 57 groups the interval is wide, so a real but small gain may come out unclear."
+   },
+   "why": "smoke test: 2.60 s per step against 1.60 s in the last round (limit 1.5x)"
+  }
+ ],
+ "dropped": [
+  {
+   "rule": "named_wide_fullmix",
+   "reason": "Accepted version is fast (1.59 s/step); trying a version reaching wider goals (max_width up to 1200, flat per theorem) that still stays within the speed limit, to cover more of the slice.",
+   "card": {
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural kind mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems whose widest goal has 300-800 formulas (flat weight per theorem; wider/larger proofs broke the memory and speed limits in the smoke test), with the full loss over all moves, gives decisions in moderately wide NAMED goals in their natural kind mix, which should move kind probability back toward INST past width 300 and raise top10 among all moves. Lower confidence than before: the cap means the widest goals of the slice are not drawn and only part of each drawn theorem's decisions are at width>=300, so the extra exposure to the slice's goals is modest; the comparison (narrower NAMED INST) also gets some of these draws; and the interval over 57 groups is wide.",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<800 then 1.0 else 0 end",
+    "kind_weights": null,
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.18,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.2,
+    "pool": {
+     "claims_with_weight": 1604,
+     "effective_claims": 1604,
+     "largest_claim_share": 0.0006234413965087283,
+     "full_loss_share": 1.0,
+     "draws_by_kind": {
+      "INST": 0.4725,
+      "SPLIT": 0.3966,
+      "CITE": 0.1309
+     },
+     "named_draws_by_kind": {
+      "INST": 0.4725,
+      "SPLIT": 0.3966,
+      "CITE": 0.1309
+     }
+    }
+   }
+  }
+ ],
+ "summaries": {
+  "A": "I submitted three weaknesses; two were accepted on the confirm half and one was refused. The next round's base plan is empty, so neither accepted weakness is targeted yet.\n\n1. **Accepted: NAMED INST in very wide goals** (`origin='NAMED' and kind='INST' and goal_width>=300`, metric top10). Confirm half: 0.142 against 0.708, gap −0.566, interval [−0.62, −0.50], 218 decisions from 57 theorem groups. Rank there is 3.49 against 1.59.\n   - On the discover half the slice gets top1 0.01 and top10 0.09, against 0.13 and 0.48 for narrower NAMED INST.\n   - The model picks the wrong kind of move: kind_nll is 1.0–2.3 for the newest existential once goals reach 300+ formulas (about 30k–90k INST candidates), against 0.08–0.19 below that. It usually picks CITE.\n   - This is what drives the harmed cell in the kind check (NAMED INST kind_nll +0.14). Helper INST in equally wide goals and NAMED SPLIT/CITE in wide goals are fine. The slice's nll rose from 6.40 to 6.98 over the rounds.\n\n2. **Accepted: NAMED CITE of a real (non-synthetic) library lemma** (`kind='CITE' and origin='NAMED' and not lemma_synthetic`, metric rank). Confirm half: 4.61 against 2.67, gap +1.94, interval [1.48, 2.35], 235 decisions from 109 theorem groups.\n   - This is a sharper version of the round-0 NAMED CITE weakness. The rule that targeted it (named_cite_sqrt) was dropped as harmful, so nothing in the plan covers it now.\n   - The gap holds when lemma frequency (lemma_cites_part) and candidate count are controlled for.\n   - Untargeted training improved the slice (rank 6.7 to 4.6), but other CITE decisions improved about as much, so the gap is still about 2.\n\n3. **Refused: BETA newest-existential INST, metric top1.** I meant to compare against other helpers' newest-existential INST (top1 about 0.39 on discover), but I left out `compare_sql`. The script therefore compared against all other INST, and the confirm gap was only −0.043. So this was never tested against the comparison I meant. The like-for-like gap on discover was about 0.2 (0.21 against 0.49 where the instance closes literals), so it could be worth resubmitting with that comparison.\n\n**Ruled out or left alone:**\n- Already known from earlier rounds: helper INST/SPLIT on older formulas (their rules were dropped as harmful) and NAMED no-op re-instantiations of older existentials (76 decisions on discover).\n- By session there is no strong separation.\n- The cited lemma's rarity hurts every origin alike, so it isn't specific to one kind of decision.\n- BETA CITE (rank 4.1 against 1.4 for MEET) has only 67 decisions, below the 100 needed.\n- NAMED SPLIT is fine.",
+  "B": "Submitted 1 rule. Skipped the second weakness on purpose.\n\n1) named_wide_fullmix (accepted, confidence 0.22), for the weakness \"NAMED INST in very wide goals\". Weight: 1.0 for each NAMED theorem whose widest goal has 300 to 1200 formulas (2236 theorems), 0 otherwise. Every move of a drawn theorem is trained (full loss), in its natural mix: INST 48%, SPLIT 39%, CITE 13%.\nHypothesis: uniform sampling picks theorems, not decisions. So NAMED theorems get only about 6% of draws even though they hold 43% of the decisions, and their wide goals are barely sampled. Earlier rounds' NAMED draws were CITE-only or INST-only. Over those rounds, NAMED CITE in wide goals improved (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4). That fits the model learning \"pick CITE in wide NAMED goals\" without seeing the natural mix of moves there. Training wide NAMED goals in their natural mix should shift probability back toward INST.\nPrediction: top10 of NAMED INST with goal_width >= 300 reaches 0.18 (now 0.142). Guard: NAMED SPLIT top1 falls by at most 0.02.\nTwo earlier versions were refused by the trial run. Weighting by sqrt(usable) up to max_width 1200 ran 2.60 s/step against a 1.5x limit on 1.60 s, and with no width cap it needed 25.5 GB (limit 24). The flat weight runs at 1.64 s/step and peaks at 11.4 GB.\nConfidence is low for four reasons:\n- the slice's goals wider than 1200 are not drawn;\n- only part of each drawn theorem's decisions are in wide goals;\n- the comparison (narrower NAMED INST) also gets some of these draws;\n- ranking among tens of thousands of INST candidates may be the real limit, and the interval over 57 groups is wide.\n\n2) No rule for \"NAMED CITE of a real library lemma\". Last round's CITE-only NAMED rule cut the slice's rank by 0.26, but helper CITE improved by 0.54 and the rule was judged harmful. A full-loss rule would give fewer NAMED CITE examples (about 15% of its draws are real-lemma CITEs), so it would likely fail the relative check the same way. Its CITE-heavy mix could also hurt the NAMED INST kind choice, which is already marked harmed. That would halve the share of every rule drawing NAMED theorems, including named_wide_fullmix. Absolute training is already improving this slice (rank 6.7 -> 4.6); the gap to helper CITE has stayed at about 2."
+ }
+}

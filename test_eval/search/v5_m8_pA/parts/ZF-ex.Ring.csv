@@ -1,0 +1,15 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.Ring,MEET_a99d1d29331d8eef_0_K_N,0,0,budget,1000,1026,80.264,0,64550
+ZF-ex.Ring,MEET_a99d1d29331d8eef_0_K,0,0,budget,1000,1011,80.265,0,64551
+ZF-ex.Ring,MEET_9f237cdb4c1405fa_0_K_N,0,0,budget,1000,1026,80.265,0,64552
+ZF-ex.Ring,MEET_9f237cdb4c1405fa_0_K,0,0,budget,1000,1011,80.266,0,64553
+ZF-ex.Ring,Ring.ring_axioms.intro,0,0,budget,1000,1168,80.267,0,64554
+ZF-ex.Ring,Ring.abelian_group.r_neg,0,0,budget,1000,1113,79.144,0,64729
+ZF-ex.Ring,MEET_3cf8cc8069a64b6e_2_K_N,0,0,budget,1000,1064,80.268,0,64938
+ZF-ex.Ring,MEET_753780b840bdb5ef_1_K_N,0,0,budget,1000,1227,80.269,0,64939
+ZF-ex.Ring,Ring.ring_hom_closed,0,0,budget,1000,1069,80.269,0,64942
+ZF-ex.Ring,MEET_e10f09f5ac4fdcb3_4_K,0,0,budget,1000,1063,80.270,0,65007
+ZF-ex.Ring,MEET_03e32779767d3193_5_K,0,0,budget,1000,1163,80.271,0,65008
+ZF-ex.Ring,MEET_109cb599fcc4f370_5_K,0,0,budget,1000,1078,80.271,0,65009
+ZF-ex.Ring,MEET_417c0489ecf3f09f_7_K,0,0,budget,1000,1001,80.271,0,65010
+ZF-ex.Ring,Ring.ring_hom_cring.hom_add,0,0,budget,1000,1056,80.193,0,65011

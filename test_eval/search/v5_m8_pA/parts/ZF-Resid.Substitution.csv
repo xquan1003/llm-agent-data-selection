@@ -1,0 +1,6 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Resid.Substitution,MEET_1ab4da3f6d003fc4_C_K_N,0,0,budget,1000,1197,41.813,0,42282
+ZF-Resid.Substitution,Substitution.lift_rec_gt,0,0,budget,1000,1104,41.122,0,42283
+ZF-Resid.Substitution,MEET_46cd4fb8b323c876_4_K_N,0,0,budget,1000,1010,41.815,0,42320
+ZF-Resid.Substitution,MEET_865ff45050b2508e_C_K_N,0,0,budget,1000,1014,41.815,0,42322
+ZF-Resid.Substitution,Substitution.subst_Var,0,0,budget,1000,1055,41.766,0,42323

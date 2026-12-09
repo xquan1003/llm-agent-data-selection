@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+# created by the loop and by evaluation; large
+ai-fol/
+isa_traces/
+data/tables/
+data/samples/
+data/cache/
+data/uniform_ref/
+*.pt

@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Int,UNIQ_cbe4ad37349d9f09,0,0,budget,1000,1001,54.483,0,50561
+ZF.Int,EX_cbe4ad37349d9f09,0,0,budget,1000,1043,54.484,0,50562
+ZF.Int,Int.intrel_EX,0,0,budget,1000,1001,54.485,0,50563
+ZF.Int,Int.znegative_zminus_int_of,0,0,budget,1000,1001,54.486,0,51797

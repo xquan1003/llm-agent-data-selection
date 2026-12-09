@@ -1,0 +1,4 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.LList,MEET_144d0d53f14eef0f_1_K_N,0,0,budget,1000,1001,44.206,0,90858
+ZF-ex.LList,MEET_144d0d53f14eef0f_1_K,0,0,budget,1000,1001,44.207,0,90859
+ZF-ex.LList,LList.member_subset_Union_eclose,0,0,budget,1000,1003,44.171,0,90860

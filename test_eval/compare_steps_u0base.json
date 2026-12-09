@@ -1,0 +1,378 @@
+{
+ "totals": {
+  "u0_r8": {
+   "all": {
+    "score": 1.7007,
+    "top1": 0.596,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 3.6909,
+    "top1": 0.4541,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 5.673,
+    "top1": 0.2381,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 3.0352,
+    "top1": 0.2276,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0793,
+    "top1": 0.9845,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 9.3552,
+    "top1": 0.0466,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.8093,
+    "top1": 0.0983,
+    "decisions": 1536
+   }
+  },
+  "v5_m8": {
+   "all": {
+    "score": 1.1932,
+    "top1": 0.6244,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 2.7557,
+    "top1": 0.4837,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 3.1302,
+    "top1": 0.3903,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 2.3062,
+    "top1": 0.2504,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0422,
+    "top1": 0.9899,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 5.4248,
+    "top1": 0.1903,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.1269,
+    "top1": 0.112,
+    "decisions": 1536
+   }
+  },
+  "v4b_m8": {
+   "all": {
+    "score": 1.5468,
+    "top1": 0.5961,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 3.4452,
+    "top1": 0.4535,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 5.1596,
+    "top1": 0.2416,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 2.7151,
+    "top1": 0.2276,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0898,
+    "top1": 0.9839,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 8.4525,
+    "top1": 0.0429,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.5446,
+    "top1": 0.0983,
+    "decisions": 1536
+   }
+  },
+  "u1_r8": {
+   "all": {
+    "score": 1.8224,
+    "top1": 0.5881,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 4.0722,
+    "top1": 0.4427,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 5.8664,
+    "top1": 0.2336,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 3.2822,
+    "top1": 0.2134,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.1009,
+    "top1": 0.981,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 9.8905,
+    "top1": 0.0354,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 5.406,
+    "top1": 0.0788,
+    "decisions": 1536
+   }
+  },
+  "u2_r8": {
+   "all": {
+    "score": 1.6878,
+    "top1": 0.5933,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 3.6233,
+    "top1": 0.4521,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 5.572,
+    "top1": 0.2381,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 3.0029,
+    "top1": 0.225,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0963,
+    "top1": 0.9812,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 9.4824,
+    "top1": 0.028,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.6004,
+    "top1": 0.1029,
+    "decisions": 1536
+   }
+  },
+  "m0": {
+   "all": {
+    "score": 2.1225,
+    "top1": 0.5612,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 4.1744,
+    "top1": 0.4367,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 8.1976,
+    "top1": 0.0788,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 3.4664,
+    "top1": 0.2042,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.1444,
+    "top1": 0.9681,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 12.9132,
+    "top1": 0.0019,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.6647,
+    "top1": 0.0866,
+    "decisions": 1536
+   }
+  }
+ },
+ "pairs": {
+  "v5_m8 - u0_r8 (all)": {
+   "d_score": -0.5075,
+   "ci_score": [
+    -0.5639,
+    -0.4599
+   ],
+   "d_top1": 0.0284,
+   "ci_top1": [
+    0.0233,
+    0.0337
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "v5_m8 - u0_r8 (named)": {
+   "d_score": -0.9352,
+   "ci_score": [
+    -1.0612,
+    -0.803
+   ],
+   "d_top1": 0.0297,
+   "ci_top1": [
+    0.0213,
+    0.038
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  },
+  "v4b_m8 - u0_r8 (all)": {
+   "d_score": -0.1538,
+   "ci_score": [
+    -0.186,
+    -0.1224
+   ],
+   "d_top1": 0.0001,
+   "ci_top1": [
+    -0.0048,
+    0.0048
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "v4b_m8 - u0_r8 (named)": {
+   "d_score": -0.2457,
+   "ci_score": [
+    -0.3177,
+    -0.1729
+   ],
+   "d_top1": -0.0006,
+   "ci_top1": [
+    -0.0069,
+    0.0064
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  },
+  "u1_r8 - u0_r8 (all)": {
+   "d_score": 0.1218,
+   "ci_score": [
+    0.0895,
+    0.1551
+   ],
+   "d_top1": -0.008,
+   "ci_top1": [
+    -0.0128,
+    -0.0032
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "u1_r8 - u0_r8 (named)": {
+   "d_score": 0.3813,
+   "ci_score": [
+    0.2986,
+    0.4696
+   ],
+   "d_top1": -0.0114,
+   "ci_top1": [
+    -0.018,
+    -0.0056
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  },
+  "u2_r8 - u0_r8 (all)": {
+   "d_score": -0.0129,
+   "ci_score": [
+    -0.042,
+    0.0121
+   ],
+   "d_top1": -0.0027,
+   "ci_top1": [
+    -0.0071,
+    0.0019
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "u2_r8 - u0_r8 (named)": {
+   "d_score": -0.0676,
+   "ci_score": [
+    -0.1278,
+    -0.008
+   ],
+   "d_top1": -0.002,
+   "ci_top1": [
+    -0.0094,
+    0.0057
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  },
+  "m0 - u0_r8 (all)": {
+   "d_score": 0.4219,
+   "ci_score": [
+    0.3719,
+    0.4728
+   ],
+   "d_top1": -0.0348,
+   "ci_top1": [
+    -0.0409,
+    -0.0284
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "m0 - u0_r8 (named)": {
+   "d_score": 0.4835,
+   "ci_score": [
+    0.3682,
+    0.602
+   ],
+   "d_top1": -0.0174,
+   "ci_top1": [
+    -0.025,
+    -0.0104
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  }
+ }
+}

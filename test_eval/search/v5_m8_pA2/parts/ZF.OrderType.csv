@@ -1,0 +1,14 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.OrderType,ARGS_fb2ae8952802f46f,0,0,budget,1000,1066,51.166,0,26057
+ZF.OrderType,MEET_a90915fde1685856_3_4_K_N,0,0,budget,1000,1047,50.787,0,26058
+ZF.OrderType,MEET_a90915fde1685856_3_4_K,0,0,budget,1000,1020,51.167,0,26059
+ZF.OrderType,BETA_3949f8a5921b55f7_0,0,0,budget,1000,1264,51.168,0,26060
+ZF.OrderType,CLASS_fb2ae8952802f46f,0,0,budget,1000,1001,51.169,0,26061
+ZF.OrderType,MEET_2cf9e2ffa31ff4fc_4_K,0,0,budget,1000,1181,51.103,0,26062
+ZF.OrderType,MEET_d29807dfcaab06ec_1_K_N,0,0,budget,1000,1135,50.130,0,26063
+ZF.OrderType,MEET_346d7751544e6606_C_K_N,0,0,budget,1000,1010,51.169,0,26065
+ZF.OrderType,OrderType.oadd_eq_if_raw_oadd,0,0,budget,1000,1104,51.104,0,26066
+ZF.OrderType,BETA_d4f8588c5b964baa_1,0,0,budget,1000,1247,51.170,0,26399
+ZF.OrderType,MEET_f1dd4af466056df4_2_K,0,0,budget,1000,1001,51.171,0,26402
+ZF.OrderType,MEET_c5fd70ad9a186510_1_K_N,0,0,budget,1000,1045,50.594,0,26403
+ZF.OrderType,OrderType.oadd_Limit,0,0,budget,1000,1278,50.643,0,26407

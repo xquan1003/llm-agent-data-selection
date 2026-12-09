@@ -1,0 +1,25 @@
+{
+ "counts": {
+  "ours:v5_m8": {
+   "all": 140,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "119 / 579",
+   "MEET": "13 / 1236"
+  },
+  "ours:v5_m8_pA": {
+   "all": 184,
+   "searched": 2539,
+   "NAMED": "2 / 250",
+   "BETA": "125 / 579",
+   "MEET": "54 / 1236"
+  }
+ },
+ "pairs": {
+  "ours:v5_m8 vs ours:v5_m8_pA": {
+   "only_a": 10,
+   "only_b": 54,
+   "p": 0.0
+  }
+ }
+}

@@ -1,0 +1,13 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 72 test claims in ZF.OrderType.2
+policy <local test dir>/ckpt/v5_m8.pt: 27428 lemmas embedded in 1.9 s
+  BETA_97f0f270cbf3752a_2                            proved 0 expansions, 0 goals, 5.74 s, 0 decisions
+  BETA_5685f52e28919950_0                            proved 1 expansions, 1 goals, 6.14 s, 1 decisions
+  BETA_f07740ef9a88b00a_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  BETA_65218f37f619cd70_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  BETA_4e11524be53484e3_0                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  MEET_f1273d8ed3c4c1ce_0_K_N                        proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  MEET_f1273d8ed3c4c1ce_0_K                          proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  BETA_2c63dbc12bab4c1a_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  MEET_03bc60ca6971f3cc_C_K_N                        proved 643 expansions, 713 goals, 21.90 s, 21 decisions
+ZF.OrderType.2: 9 of 72 claims proved and checked (9 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 182.6 s; 4004 batches, 67747 goals ranked, 168.1 s ranking, 1.2 s in the runtime

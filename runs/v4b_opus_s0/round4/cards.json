@@ -1,0 +1,146 @@
+{
+ "weaknesses": {
+  "NAMED INST on a recent formula: model gives the move kind to CITE": {
+   "name": "NAMED INST on a recent formula: model gives the move kind to CITE",
+   "where_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end < 3",
+   "compare_sql": "origin <> 'NAMED' and kind = 'INST' and k_from_end < 3",
+   "metric": "kind_nll",
+   "explanation": "NAMED INST decisions on the newest formulas (739 of 862 NAMED INST, mostly k_from_end=0 in wide goals) get kind_nll 0.91 (p_cite 0.34 on average; 1.09 in goals of width >= 60) against 0.03 for helper INST on recent formulas. This line's value jumped from ~0.3 to 0.91 this round while the uniform lines are at 0.34, so it is mostly the side effect of the adjust=false NAMED/BETA CITE x2.5 rule (NAMED CITE kind gained only ~0.12 on 291 decisions while NAMED INST lost ~0.4-0.6 on 739). The in-kind rank is flat (2.44) so the kind choice is where the nll is lost; NAMED INST is the second-largest cell of the score.",
+   "confirm": {
+    "slice": {
+     "decisions": 749,
+     "groups": 154,
+     "value": 0.7102971107296142
+    },
+    "rest": {
+     "decisions": 1851,
+     "groups": 118,
+     "value": 0.05082405634954261
+    },
+    "gap": 0.6594730543800716,
+    "gap_ci95": [
+     0.5236785106356793,
+     0.8084589594346536
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.2619107712897217,
+    "comparison": 1.3304310231431433
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "named_inst_recent_kindfix": {
+   "s_per_step": 1.6479028800007653,
+   "gpu_peak_gb": 6.39,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 84,
+   "ok": true,
+   "why": null
+  },
+  "meet_inst_old_kindfix_keep": {
+   "s_per_step": 1.669101499998942,
+   "gpu_peak_gb": 5.63,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 79,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 4. One weakness submitted and accepted: NAMED INST on a recent formula. The model gives too much probability to CITE as the move kind.\n\n**Accepted weakness**\n- Condition: `origin='NAMED' and kind='INST' and k_from_end<3`, metric kind_nll.\n- Discover half: 0.91, against 0.03 for helper INST on recent formulas. Confirm half: 0.71 against 0.05, gap +0.66, 95% interval [0.52, 0.81].\n- The cases are mostly the newest formula (k_from_end = 0) in wide goals (width 60 or more), with about 10k to 23k INST candidates. Typical examples are long chains instantiating nested existentials in ZF-AC and IntDiv. There kind_nll is 1.09 and p_cite averages 0.40.\n- The uniform lines also drift up on this slice (kind_nll 0.16 at round 2, 0.34 at round 4, 0.68 at round 8). This line jumped from about 0.3 to 0.91 this round, and NAMED INST's whole-cell kind_nll is 0.93 on the confirm half against 0.56–0.76 for the uniform seeds. That is likely a side effect of the adjust=false NAMED/BETA CITE x2.5 rule. NAMED CITE kind gained only about 0.12 to 0.34 against the uniform lines on 291 decisions, while NAMED INST lost about 0.4 on 862. Rank inside the kind is flat at 2.44, so the loss is in choosing the kind.\n- Suggestion for stage B: weaken or drop `named_beta_cite_kindfix`, giving this measurement as the reason. An alternative is an adjust=false INST rule for NAMED with k_from_end <= 2.\n\n**Checked and not submitted**\n- **Helper INST on old formulas (k_from_end ≥ 3):** this line is far ahead of the uniform lines in raw numbers (nll 4.36 vs 7.92, rank 1.52 vs 1.67, top1 23% vs 10%), even though the rule checks keep coming back unclear because of noise. I'd keep these rules and not shrink them further. MEET old-formula INST still has kind_nll about 2.5, so there is room left.\n- **MEET INST on recent formulas (the biggest cell):** flat at nll about 1.73 under both this line and the uniform lines for all rounds. It is probably close to its floor; the model already beats the symbolic baseline (top1 37% vs 23%).\n- **Helper INST whose instance closes nothing:** clearly worse (nll 2.6 vs 1.7), but `inst_closes` can't be used in a rule, so I left it out.\n- **CITE:**\n  - Helper CITE of rare lemmas (cited fewer than 100 times) and BETA CITE of non-synthetic lemmas have poor rank, but the slices are under the 100-decision minimum and stem from how rarely the lemmas occur.\n  - NAMED CITE inside the kind (rank 4.4 even for common lemmas) is a small share of the score, and pushing CITE further risks more of the INST leak from the earlier attempt.\n  - MEET and OTHER CITE kind_nll is worse than uniform (0.12–0.20 vs 0.01–0.06) but carries little of the score.\n- **SPLIT:** negligible in every cell; NAMED SPLIT kind_nll is inside the uniform range on the confirm half.",
+  "B": "Round 4 plan: two base-plan rules revised and two focus rules added; draws next round are INST 48.5%, SPLIT 41.6%, CITE 9.9%. Neither new rule is likely to be confirmed by its check (my confidence is 0.4 and 0.3).\n\n**Why:** this line is well ahead of the uniform lines: score 1.635 vs 1.933 on discover, 1.618 vs 1.88–2.08 on confirm. But this round NAMED INST started losing on the choice of move kind. Its kind_nll is 1.18 vs 0.80 for the uniform lines on discover, and 0.93 vs 0.56–0.76 on confirm. On recent formulas (k_from_end < 3) it is 0.91 vs 0.34. The in-kind rank there has stayed at 2.44 every round, so the loss is all in the kind choice.\n\n**Changes to the base plan:**\n- **Dropped `named_inst_wide_inkind`** (NAMED INST in wide goals, x3, logit-adjusted). Its check found nothing: rank +0.017 vs uniform, interval [-0.11, +0.14]. A logit-adjusted rule can't fix a kind-choice loss.\n- **Weakened `named_beta_cite_kindfix` from x2.5 to x2** (NAMED and BETA CITE, not adjusted). It improves NAMED CITE's kind choice by only 0.125 kind_nll on 291 decisions, while NAMED INST's kind choice is 0.376 worse on 862. Most of NAMED CITE's gain is inside the kind (inkind_nll 8.16 vs 9.69), which comes from the extra draws and should mostly survive at x2.\n\n**New rules:**\n- **`named_inst_recent_kindfix`**: NAMED INST with k_from_end ≤ 2, x2, not adjusted. It teaches the opposite kind prior in the same NAMED goals.\n  - Prediction: kind_nll on NAMED INST with k_from_end < 3 improves at least 0.2 more than uniform. Confidence 0.4.\n- **`meet_inst_old_kindfix_keep`**: MEET INST with k_from_end ≥ 3, x1.5, not adjusted. It is meant to hold MEET INST, the biggest cell and this line's main win (score_part 0.40 vs 0.55, kind_nll 0.48 vs 1.24), while the script shrinks the older old-formula rules on noisy checks. Old-formula MEET INST still has kind_nll around 3.3, and the uniform lines stay at 6–7 through round 8.\n  - Prediction: kind_nll on all MEET INST improves at least 0.1 more than uniform. Confidence 0.3.\n\n**Kept as they are:** `inst_old_formula_kindfix` (x2), `helper_inst_old_formula_kindfix_boost` (x1.414), `beta_inst_recent_inkind` and `named_inst_heavy_theorems`. On discover, BETA INST top1 is 20.3% vs 15.6% for the uniform lines, even though its check was flat.\n\n**Risks:** NAMED CITE's kind_nll may rise (0.21 now vs 0.34 for the uniform lines), and MEET CITE's kind choice is already worse than uniform (0.12 vs 0.01). Both cells are small parts of the score."
+ },
+ "focus_rules": {
+  "named_inst_recent_kindfix": {
+   "type": "focus",
+   "weakness": "NAMED INST on a recent formula: model gives the move kind to CITE",
+   "hypothesis": "In NAMED goals the model puts too much of the move-kind probability on CITE (p_cite 0.34 on NAMED INST decisions on recent formulas). That is the kind prior the adjust=false CITE x2.5 rule taught, and the in-kind rank is flat, so the nll is lost in the choice of kind. Drawing NAMED INST on recent formulas twice as often without logit adjustment teaches the opposite prior in the same NAMED contexts. Together with weakening the CITE rule to x2, this should bring NAMED INST kind_nll back toward the uniform lines (0.34) while NAMED CITE keeps most of its in-kind gain.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     2.0
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(k_from_end <= 2, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end < 3",
+    "metric": "kind_nll",
+    "at_least": 0.2
+   },
+   "adjust": false,
+   "confidence": 0.4,
+   "matched_share_before": 0.0384,
+   "plan_draws_by_kind": {
+    "INST": 0.4752,
+    "SPLIT": 0.424,
+    "CITE": 0.1008
+   },
+   "matched_share_after": 0.0541
+  },
+  "meet_inst_old_kindfix_keep": {
+   "type": "focus",
+   "weakness": null,
+   "hypothesis": "MEET INST is the biggest cell of the score, and it is this line's main win: score_part 0.400 vs 0.547 for the uniform lines, kind_nll 0.48 vs 1.24 on discover and 0.56 vs 1.13-1.47 on confirm. The win came from the adjust=false old-formula INST rules, which the script shrank only because the slice's kind_nll is so noisy, not because they hurt. MEET INST on old formulas still has kind_nll around 3.3 (nll 4.3 at rank 0.98), and the uniform lines stay around 6-7 through round 8, so plain training does not close it. A mild x1.5 adjust=false boost limited to MEET should keep the gain in the whole MEET INST cell from wearing off as the earlier rules weaken.",
+   "condition": {
+    "origin": [
+     "MEET"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('MEET') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 1.5,
+   "prediction": {
+    "slice_sql": "origin = 'MEET' and kind = 'INST'",
+    "metric": "kind_nll",
+    "at_least": 0.1
+   },
+   "adjust": false,
+   "confidence": 0.3,
+   "matched_share_before": 0.0595,
+   "plan_draws_by_kind": {
+    "INST": 0.4847,
+    "SPLIT": 0.4159,
+    "CITE": 0.0994
+   },
+   "matched_share_after": 0.0742
+  }
+ },
+ "theorem_rules": {}
+}

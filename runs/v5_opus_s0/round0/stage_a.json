@@ -1,0 +1,297 @@
+{
+ "model": "claude-opus-5-5",
+ "api_options": {
+  "thinking": {
+   "type": "adaptive",
+   "display": "summarized"
+  },
+  "output_config": {
+   "effort": "high"
+  },
+  "cache_control": {
+   "type": "ephemeral"
+  }
+ },
+ "system": "You are part of an automated training loop for a small neural network (3.2M parameters) that guides proof search in first-order logic over set theory. The network sees a goal (a list of formulas, of which one must be shown) and scores every legal move:\n- INST(k, v): formula k is \"exists x. ...\"; put variable v for x.\n- SPLIT(k): formula k is \"A and B\"; prove the two sides separately.\n- CITE(l): bring in lemma l from the library of the current theory file (38,000-93,000 lemmas in most files).\nTraining shows it decisions taken from proofs (a goal and the move the proof made there): 2,000 steps of 32 decisions per round, one learning-rate schedule over 9 rounds (18,000 steps), about 1% of the 60 million decisions. A decision's loss is a softmax over every legal INST and SPLIT move but only 64 of the file's lemmas: the right one (or a random stand-in), 32 hard wrong ones and 31 random ones that stand for the rest. In THIS line (v5) 24 of the 32 hard ones are the lemmas the model itself currently scores highest for the goal, and 8 are those with the most literal overlap with the goal; all earlier lines, the uniform reference lines included, took all 32 by overlap (see LESSONS). Your job is to decide WHICH decisions it sees. You cannot change the model, the code or the hyperparameters.\nTheorems have an `origin`: NAMED is a theorem a person wrote in Isabelle/ZF; the others (MEET, BETA, CLASS, SUBST, ARGS, EX, UNIQ, FUNC, DEF_*) are helper lemmas the translation generated. Every theorem lives in a `part` (a theory file such as 'ZF.Ordinal').\n\nTHE GOAL. The model is tested on held-out theorems with two numbers: the score (for each theorem, the mean over its sampled decisions of nll = -ln of the probability the model gives the proof's move; then the mean over theorems; lower is better) and top1 (the share of decisions where the proof's move is the model's first choice). The baseline is the teammate's uniform sampling (every theorem equally likely, then one of its decisions), run three times (seeds s0, s1, s2; s0 started from the same model as this line), with overlap negatives. This line should end as far ahead of them as possible on both numbers. Part of its lead will come from the mined negatives, not from your rules; that is why your rules are checked against a control slice (below). The score counts every theorem once, so it is mostly made of helper lemmas (MEET alone is about half of the theorems) and mostly of INST decisions; the first message shows the score broken down by origin group and move kind, for this line's model and for the uniform lines.\n\nWHAT YOU CAN CHANGE (two kinds of rules, both kept from round to round by a script while its checks allow):\n1. Focus rules choose decisions INSIDE the drawn theorems. A focus rule is a condition on the decision and a multiplier mult (0.2 to 5): decisions whose proof move matches are drawn mult times as often as the theorem's other decisions (the theorem itself is drawn as often as before). Conditions: origin (list), kind (INST/SPLIT/CITE), goal_width, k_from_end (INST/SPLIT only), lemma_cites_all and lemma_synthetic (CITE only); numeric conditions are given as <column>_min and <column>_max (inclusive; leave out an open end). The trainer then adds ln(mult) to the score of every candidate move that matches the rule before the softmax (logit adjustment): the model sees mult times as many examples of those moves, but the sampling itself does not teach it that such moves are mult times as often right. With adjust = false a focus rule is left out of the logit adjustment: its decisions are drawn mult times as often AND the model learns that such moves are more often right. That deliberately shifts the choice between move kinds; use it only against a kind bias the calibration table shows, and expect the other kinds to pay for it. A rule on origin or goal_width alone would only change which goals inside a theorem are drawn, so it is refused. Limits: at most 3 new focus rules per round, 6 in the plan; the plan must keep at least 30% of draws on INST, 25% on SPLIT and 5% on CITE.\n2. Theorem rules choose WHICH theorems are drawn: weight_sql over the pool's theorem attributes and a share of the draws (at most 20% for a new one, 60% for all together; the rest, at least 40%, stays uniform over theorems). Use them to change how often an origin or a kind of theorem is drawn (a focus rule cannot).\n\nHOW RULES ARE CHECKED. After the next round trains, a script measures each rule's prediction on held-back decisions (the confirm half of the diagnosis set), against a control slice: the prediction's compare_sql (by default the same move kind outside the prediction's slice), which should be decisions the rule does not target but that the rest of training affects alike. The effect is (this line's change over the round on the slice minus its change on the control) minus (the same difference for the uniform lines over the same round), paired by decision; 95% interval from a bootstrap over theorem groups plus the spread between the three uniform seeds. So what this line's training does to every slice alike (the mined negatives above all) does not count for or against a rule. A rule is effective when its improvement reaches 0.1 in rank, nll or kind_nll (0.02 in top1/top10) with the interval above 0; harmful when the interval is below 0 (dropped); unclear otherwise (kept 2 rounds, then made weaker: mult halfway to 1, share halved). A rule that only frees draws (mult < 1) predicts how much its slice may lose (at_least <= 0); it is harmful only if the slice clearly loses more. OVERSHOOT: a focus rule with adjust = false and a move kind is made one step weaker whenever, over the goals where its moves are candidates, the model now gives that kind more probability on average than the kind's share of the decisions (by more than 1% with the interval above 0; the reverse for mult < 1). The script also compares the whole score with the uniform lines every round: if this line falls behind them (its score worse than every uniform seed's and than their mean by 0.03 or more, or its change clearly worse by that much), every rule is made weaker. When a kept rule's side effects cost more than it gains, stage B's revise_rule can weaken or drop it, with the measurement as the reason.\n\nCALIBRATION. The first message has a table per origin group: each move kind's share of the decisions and the mean probability the model gives it. For a well-trained model the two are equal; the score pays heavily for decisions where the right kind gets almost no probability (the last column: INST and SPLIT decisions where CITE gets more than half the mass).\n\nLESSONS FROM EARLIER LINES (not this line):\n- v4b_opus_s0 (same start, all 8 rounds, overlap negatives): its selection score beat the uniform lines every round (round 8: 1.569 against 1.70-1.83), top1 by only 0.8 points (59.6% against 58.4-59.0%). Almost all of the gain was the choice of move kind on INST decisions (MEET INST kind_nll 0.73 against 1.12), from adjust = false rules that drew INST moves on older formulas (k_from_end >= 3) 2 to 8 times as often. In-kind nll (which witness, which lemma) hardly moved, in any line, except NAMED CITE (7.95 against 9.09). The score stopped improving after round 4 (1.567, then 1.57-1.62); 34 of its 40 rule checks were unclear.\n- Why those rules worked (doc 1125): with overlap negatives, the training loss almost never saw the lemmas the model scored highest at INST goals (their overlap rank was typically in the thousands), so the model learnt to give CITE far more probability than evaluation, which scores every lemma, can afford. At evaluation every model of every line over-predicts CITE (mean p_cite 0.13-0.32 per origin group, where 6-16% of decisions are CITEs), and 12-13% of MEET INST decisions have p_cite > 0.5. The adjust = false INST rules pushed back against that by hand. This line's mined negatives attack the cause, so the same rules may now overshoot. In round 0 do not add adjust = false rules against the CITE over-prediction: round 1 shows what the mined negatives do; then use the calibration table.\n- v4_opus_s0 (first attempt, stopped after round 1): CITE x3 (logit-adjusted) clearly improved its own slices (rank against uniform +0.36 on helper CITE, +1.24 on NAMED CITE) but moved probability from INST and SPLIT to CITE in every origin (learning which lemma to cite raised lemma scores at INST and SPLIT goals, a leak), and SPLIT x0.3 lost 0.22 nll on SPLIT. With mined negatives the loss now sees exactly the lemmas that leak, so the leak should be much smaller, but weigh every gain inside a kind against the choice between kinds.\n\nSTAGE A: DIAGNOSE. The current model has just been scored on the diagnosis set: for each sampled decision, the model ranked every legal move of the goal, and a script recorded where the proof's move landed. Table `diag` has one row per decision of the discover half (the other half is held back for checking).\nStatic columns of `diag` (known without the model; usable in conditions):\n- part, session, origin: see above. part_depth: the part's place in the dependency order (0 depends on nothing, up to 69).\n- kind: the human move's kind, 'INST', 'SPLIT' or 'CITE'.\n- step: index of the decision in its proof (0 is the first); step_frac: step / trainable decisions of the proof.\n- claim_decisions, claim_tree_depth: size and depth of the whole proof the decision comes from.\n- style ('by', 'apply', 'isar', 'other') and stmt_len (statement length): NAMED theorems only, null otherwise.\n- n_inst, n_split, n_cite: legal moves of each kind in this goal (n_cite is every lemma of the part); n_cand: their sum.\n- goal_width: formulas in the goal; nv: variables in use; n_exists: EXISTS formulas in the goal.\n- children: subgoals the human move left open (0: it closed its branch).\n- changes_goal: false when the human move left the goal and its history exactly as they were (a no-op move).\n- k_from_end: INST/SPLIT only: how many formulas were added after the one the move acts on (0 = the newest); -1 for CITE.\n- v_is_fresh: INST only: the witness is a new variable.\n- inst_closes, inst_closes_w: INST only: literals of the instance that close against the goal (plain and weighted count).\n- inst_feat_rank: INST only: how many INST candidates beat the human one on inst_closes_w (a symbolic baseline); -1 otherwise.\n- lemma_synthetic: CITE only: the lemma is a schema instance the translation generated. lemma_is_def: it is a definition.\n- lemma_cites_part: CITE only: how often training-pool proofs of this part cite the lemma; lemma_cites_all: the same summed over all parts by lemma name (schema instances count in their own part only). Null for other kinds.\n- cite_overlap: CITE only: literal overlap of the lemma with the goal; cite_overlap_rank: lemmas of the part with a larger overlap (a symbolic baseline). Null / -1 for other kinds.\nModel columns (from the current model; NOT usable in conditions): rank (candidates scored above the human move; 0 is best), nll (-ln of the probability given to the human move), rank_in_kind (rank among candidates of the same kind), p_inst, p_split, p_cite (probability mass per move kind), top_kind (kind of the model's first choice), top1 (rank = 0), top10 (rank < 10), prev_rank and prev_rank_in_kind (the same ranks under the previous round's model; null in round 0). The metric `rank` is the mean of ln(1 + rank_in_kind): lower is better, a difference of -0.69 halves the rank, and unlike top1 it moves even where top1 is near 0. The metric `kind_nll` is -ln of the probability the model gives the human move's kind as a whole (p_inst, p_split or p_cite): how well it picks between INST, SPLIT and CITE, apart from which move of that kind it picks. top1, top10 and nll rank the human move against the moves of every kind; rank and rank_in_kind only against moves of its own kind, so they cannot see a model that picks the wrong kind of move.\nOther columns you may look at but not use in conditions: claim (theorem name), row, lemma (lemma name), half, claim_usable.\nTable `lemma`: part, lemma (id), name, synthetic, is_def, cites_part, cites_all.\n\nFind where this line can gain most against the uniform lines: kinds of decisions that carry a large part of the score and on which the model is worse than it could be (worse than comparable decisions, or not improving as the uniform lines' history shows such decisions can improve). Describe them ONLY by static columns. Work like an analyst:\n1. Start from the score table in the first message (which cells carry the score, which improve under uniform training, which do not), then cut further (goal width, position of the formula acted on, how often the cited lemma occurs in training, candidate counts, ...).\n2. Compare like with like; look at a few concrete decisions with show_examples before you believe a pattern.\n3. Use slice_history (this line's earlier models) and uniform_history (the uniform lines, rounds 0-8, mean of the three seeds) to see which kinds of decisions training moves at all.\n4. Submit with submit_weakness: a condition, a comparison condition (compare_sql, required: say what the slice should be compared with, e.g. the same move kind elsewhere), and a metric: top1, top10, nll, rank (mean ln(1 + rank_in_kind)) or kind_nll (-ln of the probability given to the right move KIND). A script re-tests it on the confirm half: at least 100 decisions from 20 theorem groups, worse than the comparison by at least 0.1 in top1/top10/kind_nll, 0.5 in nll or 0.5 in rank, with a 95% interval excluding 0. A refusal is information: do not resubmit small variations.\nBooleans: use avg(x::int), not avg(x), in DuckDB. Budget: 25 tool calls; submit a first candidate by call 12. At most 4 weaknesses; prefer few, large ones. Weaknesses are optional for rules that only move draws between cells (stage B can do that without one). Call finish with a summary of what you found and ruled out.",
+ "tools": [
+  "run_sql",
+  "show_examples",
+  "slice_history",
+  "uniform_history",
+  "submit_weakness",
+  "finish"
+ ],
+ "first_message": "Round 0.\n\nScore by origin group and move kind (discover half). score_part: the cell's part of the score (cells add up to the score); top1 among all moves; kind_nll: -ln p(right move kind); inkind_nll: nll minus kind_nll (which move inside the kind):\norigin group | kind | decisions | round 0 (this model): score_part | uniform mean, round 0: score_part | uniform mean, round 8: score_part\n---|---|---|---|---|---|\nNAMED | INST | 862 | 0.296 | 0.289 | 0.311\nNAMED | SPLIT | 795 | 0.005 | 0.012 | 0.006\nNAMED | CITE | 291 | 0.268 | 0.249 | 0.188\nMEET | INST | 668 | 0.595 | 0.586 | 0.513\nMEET | SPLIT | 939 | 0.022 | 0.031 | 0.025\nMEET | CITE | 142 | 0.155 | 0.166 | 0.118\nBETA | INST | 276 | 0.237 | 0.241 | 0.214\nBETA | SPLIT | 389 | 0.039 | 0.054 | 0.025\nBETA | CITE | 67 | 0.208 | 0.195 | 0.133\nCLASS | INST | 101 | 0.129 | 0.127 | 0.134\nCLASS | SPLIT | 132 | 0.008 | 0.009 | 0.004\nCLASS | CITE | 13 | 0.024 | 0.024 | 0.022\nOTHER | INST | 173 | 0.119 | 0.126 | 0.095\nOTHER | SPLIT | 203 | 0.012 | 0.017 | 0.007\nOTHER | CITE | 38 | 0.086 | 0.078 | 0.037\ntotal score | | | 2.202 | 2.206 | 1.830\n\norigin group | kind | decisions | round 0: top1 | round 0: kind_nll | round 0: inkind_nll | uniform round 0: top1 | uniform round 0: kind_nll | uniform round 0: inkind_nll\n---|---|---|---|---|---|---|---|---|\nNAMED | INST | 862 | 8.1% | 0.809 | 4.172 | 9.0% | 0.676 | 4.197\nNAMED | SPLIT | 795 | 97.2% | 0.046 | 0.053 | 96.9% | 0.170 | 0.051\nNAMED | CITE | 291 | 0.0% | 1.270 | 11.908 | 0.3% | 0.908 | 11.301\nMEET | INST | 668 | 30.4% | 1.421 | 1.817 | 31.1% | 1.372 | 1.814\nMEET | SPLIT | 939 | 98.5% | 0.052 | 0.031 | 97.9% | 0.089 | 0.032\nMEET | CITE | 142 | 17.6% | 0.022 | 3.951 | 23.2% | 0.026 | 4.216\nBETA | INST | 276 | 14.1% | 0.616 | 2.500 | 16.3% | 0.638 | 2.533\nBETA | SPLIT | 389 | 90.5% | 0.158 | 0.203 | 88.9% | 0.302 | 0.200\nBETA | CITE | 67 | 1.5% | 0.454 | 10.814 | 3.0% | 0.276 | 10.320\nCLASS | INST | 101 | 26.7% | 0.872 | 3.774 | 27.7% | 0.955 | 3.625\nCLASS | SPLIT | 132 | 94.7% | 0.052 | 0.158 | 94.4% | 0.116 | 0.133\nCLASS | CITE | 13 | 15.4% | 0.539 | 6.072 | 10.3% | 0.406 | 6.384\nOTHER | INST | 173 | 30.6% | 0.665 | 1.837 | 28.9% | 0.810 | 1.840\nOTHER | SPLIT | 203 | 97.0% | 0.177 | 0.041 | 95.9% | 0.259 | 0.048\nOTHER | CITE | 38 | 0.0% | 0.168 | 8.049 | 7.9% | 0.103 | 7.359\ntotal score | | |  |  |  |  |  | \n\nCalibration of the move-kind choice (discover half): each kind's share of the decisions, and the mean probability each model gives it (equal for a calibrated model):\norigin group | decisions | share INST / SPLIT / CITE | round 0: mean p INST / SPLIT / CITE | round 0: INST+SPLIT with p_cite>0.5 | uniform mean, round 0: mean p INST / SPLIT / CITE | uniform mean, round 0: INST+SPLIT with p_cite>0.5\n---|---|---|---|---|---|---|\nNAMED | 1948 | 0.443 / 0.408 / 0.149 | 0.376 / 0.429 / 0.195 | 11.4% | 0.371 / 0.401 / 0.229 | 13.9%\nMEET | 1749 | 0.382 / 0.537 / 0.081 | 0.289 / 0.529 / 0.182 | 10.6% | 0.298 / 0.525 / 0.176 | 9.8%\nBETA | 732 | 0.377 / 0.531 / 0.092 | 0.333 / 0.531 / 0.136 | 5.9% | 0.328 / 0.501 / 0.171 | 9.4%\nCLASS | 246 | 0.411 / 0.537 / 0.053 | 0.315 / 0.542 / 0.143 | 9.9% | 0.304 / 0.527 / 0.169 | 13.0%\nOTHER | 414 | 0.418 / 0.490 / 0.092 | 0.358 / 0.490 / 0.152 | 6.1% | 0.352 / 0.466 / 0.183 | 9.0%\nall | 5089 | 0.409 / 0.483 / 0.108 | 0.336 / 0.488 / 0.176 | 9.8% | 0.335 / 0.469 / 0.196 | 11.4%\n\nShare of training draws by cell:\norigin group | kind | uniform sampling | next round under the base plan\n---|---|---|---|\nNAMED | INST | 2.6% | 2.6%\nNAMED | SPLIT | 2.6% | 2.6%\nNAMED | CITE | 0.9% | 0.9%\nMEET | INST | 20.0% | 20.0%\nMEET | SPLIT | 25.9% | 25.9%\nMEET | CITE | 4.6% | 4.6%\nBETA | INST | 7.1% | 7.1%\nBETA | SPLIT | 9.4% | 9.4%\nBETA | CITE | 1.5% | 1.5%\nCLASS | INST | 3.0% | 3.0%\nCLASS | SPLIT | 3.3% | 3.3%\nCLASS | CITE | 0.4% | 0.4%\nOTHER | INST | 8.2% | 8.2%\nOTHER | SPLIT | 8.6% | 8.6%\nOTHER | CITE | 2.0% | 2.0%\nall | INST | 40.9% | 40.9%\nall | SPLIT | 49.7% | 49.7%\nall | CITE | 9.5% | 9.5%\n\nWhere this line stands against the uniform lines (same round):\n{\n \"selection_set\": {\n  \"uniform\": [\n   {\n    \"score\": 2.1463,\n    \"score_named\": 4.0902,\n    \"top1_all\": 0.559,\n    \"top1_named\": 0.4436\n   },\n   {\n    \"score\": 2.2381,\n    \"score_named\": 4.01,\n    \"top1_all\": 0.5526,\n    \"top1_named\": 0.4356\n   },\n   {\n    \"score\": 2.0293,\n    \"score_named\": 3.7675,\n    \"top1_all\": 0.5653,\n    \"top1_named\": 0.4514\n   }\n  ],\n  \"ours\": {\n   \"score\": 2.1463,\n   \"score_named\": 4.0902,\n   \"top1_all\": 0.559,\n   \"top1_named\": 0.4436\n  },\n  \"ours_minus_uniform_mean\": {\n   \"score\": 0.0084,\n   \"score_named\": 0.1343,\n   \"top1_all\": 0.0,\n   \"top1_named\": 0.0001\n  }\n },\n \"diagnosis_confirm_half\": null\n}\n\nBase plan for the next round:\n(empty: the next round is uniform unless you add rules)\n\nEarlier rounds of this line and this round's checks:\n[]",
+ "log": [
+  {
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 376,
+    "cache_creation_input_tokens": 9152,
+    "cache_read_input_tokens": 0
+   },
+   "seconds": 10.5,
+   "thinking": "I'm starting by looking at the data with a budget of 25 calls, so I want to stay efficient. The MEET INST cell is the biggest problem, and the lessons say not to add adjust=false rules against CITE over-prediction in round 0, so I'll focus on the in-kind weaknesses or the INST position effects instead. Next I'm breaking MEET INST down by k_from_end."
+  },
+  {
+   "turn": 1,
+   "call": 1,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin in ('NAMED') as named, kind, case when k_from_end<0 then -1 when k_from_end<=2 then k_from_end when k_from_end<=5 then 3 else 6 end kb, count(*) n, avg(nll) nll, avg(-ln(case kind when 'INST' then p_inst when 'SPLIT' then p_split else p_cite end)) knll, avg(ln(1+rank_in_kind)) rk, avg(top1::int) t1 from diag where kind<>'CITE' group by all order by 1,2,3"
+   },
+   "result": "named | kind | kb | n | nll | knll | rk | t1\nFalse | INST | 0 | 1002 | 2.072 | 0.1848 | 1.241 | 0.3094\nFalse | INST | 3 | 18 | 6.37 | 3.709 | 1.625 | 0.2778\nFalse | INST | 6 | 198 | 8.76 | 5.405 | 2.144 | 0.03535\nFalse | SPLIT | 0 | 1520 | 0.02229 | 0.004478 | 0.005739 | 0.9928\nFalse | SPLIT | 1 | 57 | 0.4046 | 0.04009 | 0.08512 | 0.8772\nFalse | SPLIT | 2 | 16 | 1.259 | 0.4329 | 0.1553 | 0.75\nFalse | SPLIT | 3 | 27 | 1.907 | 1.171 | 0.3982 | 0.5185\nFalse | SPLIT | 6 | 43 | 3.787 | 2.463 | 0.5261 | 0.3256\nTrue | INST | 0 | 734 | 3.673 | 0.3268 | 2.449 | 0.09537\nTrue | INST | 1 | 1 | 12.78 | 4.078 | 5.165 | 0\nTrue | INST | 2 | 4 | 10.11 | 2.747 | 3.052 | 0\nTrue | INST | 3 | 5 | 11.56 | 1.571 | 6.122 | 0\nTrue | INST | 6 | 118 | 12.6 | 3.684 | 6.257 | 0\nTrue | SPLIT | 0 | 770 | 0.008802 | 0.007232 | 0 | 1\nTrue | SPLIT | 1 | 20 | 1.62 | 0.09522 | 0.5892 | 0.15\nTrue | SPLIT | 3 | 1 | 2.567 | 1.683 | 0.6931 | 0\nTrue | SPLIT | 6 | 4 | 9.408 | 6.942 | 1.069 | 0"
+  },
+  {
+   "turn": 2,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 350,
+    "cache_creation_input_tokens": 1054,
+    "cache_read_input_tokens": 9152
+   },
+   "seconds": 3.3,
+   "thinking": "I'm looking at the slice where k_from_end is at least 6: 198 helper decisions, with a total NLL of 8.76 and a kind_NLL of 5.4. That matches what I saw in v4b. I suspect these are the positions where p_cite is high, but the kind_NLL of 5.4 might point to p_split instead, so I'll check the p distribution for that slice, restricted to MEET."
+  },
+  {
+   "turn": 2,
+   "call": 2,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin, k_from_end>=3 as old, count(*) n, avg(nll) nll, avg(-ln(p_inst)) knll, avg(p_inst) pi, avg(p_split) ps, avg(p_cite) pc, avg((p_cite>0.5)::int) pc5, avg(n_split) nsp, avg(n_inst) ni, avg(goal_width) gw, avg(ln(1+rank_in_kind)) rk, sum(nll)/count(distinct claim) per_claim_wt from diag where kind='INST' group by all order by 1,2"
+   },
+   "result": "origin | old | n | nll | knll | pi | ps | pc | pc5 | nsp | ni | gw | rk | per_claim_wt\nARGS | False | 66 | 1.94 | 0.04449 | 0.9678 | 2.939e-05 | 0.0322 | 0.0303 | 2.742 | 300.3 | 38.27 | 1.231 | 2.613\nARGS | True | 23 | 4.555 | 2.72 | 0.4569 | 0.09374 | 0.4494 | 0.3913 | 2.348 | 101.2 | 24.09 | 0.9648 | 5.513\nBETA | False | 238 | 2.344 | 0.1214 | 0.9421 | 0.005369 | 0.05254 | 0.05042 | 2.277 | 588.9 | 44.18 | 1.485 | 3.34\nBETA | True | 38 | 7.954 | 3.71 | 0.2996 | 0.1858 | 0.5146 | 0.4737 | 2.658 | 619.4 | 45.5 | 2.501 | 8.169\nCLASS | False | 68 | 2.405 | 0.2678 | 0.8711 | 0.02787 | 0.101 | 0.1029 | 12.31 | 1.473e+04 | 239.4 | 1.419 | 3.207\nCLASS | True | 33 | 9.263 | 2.118 | 0.3736 | 0.06185 | 0.5646 | 0.4848 | 12.61 | 1.687e+04 | 255.8 | 5.434 | 9.263\nEX | False | 12 | 1.258 | 0.02773 | 0.9747 | 0 | 0.02532 | 0 | 0 | 227.2 | 25.92 | 0.5733 | 1.677\nFUNC | False | 10 | 1.613 | 0.3289 | 0.8458 | 0.001863 | 0.1524 | 0.1 | 3.2 | 584 | 53.3 | 0.7832 | 2.304\nFUNC | True | 2 | 3.973 | 2.693 | 0.2659 | 0.001526 | 0.7325 | 0.5 | 3 | 255 | 36 | 0.6931 | 3.973\nMEET | False | 553 | 1.954 | 0.2228 | 0.8994 | 0.0002266 | 0.1003 | 0.08861 | 0.7233 | 539.7 | 48.2 | 1.16 | 2.701\nMEET | True | 115 | 9.412 | 7.182 | 0.05338 | 0.01288 | 0.9337 | 0.9391 | 0.7565 | 470.9 | 45.52 | 1.258 | 10.41\nNAMED | False | 739 | 3.72 | 0.3449 | 0.8545 | 0.003539 | 0.1419 | 0.138 | 11.31 | 1.746e+04 | 251.1 | 2.456 | 16.97\nNAMED | True | 123 | 12.56 | 3.598 | 0.2867 | 0.03996 | 0.6733 | 0.6667 | 6.935 | 1.711e+04 | 236 | 6.252 | 19.55\nSUBST | False | 41 | 1.886 | 0.01561 | 0.9865 | 9.212e-05 | 0.01344 | 0 | 4.293 | 194.2 | 30.39 | 0.9805 | 3.093\nSUBST | True | 5 | 9.215 | 6.453 | 0.09248 | 0.0618 | 0.8457 | 0.8 | 2.6 | 340 | 40.4 | 2.227 | 9.215\nUNIQ | False | 14 | 2.675 | 0.5434 | 0.7746 | 3.619e-07 | 0.2254 | 0.2143 | 0.4286 | 489.2 | 46.21 | 1.114 | 4.161"
+  },
+  {
+   "turn": 3,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 280,
+    "cache_creation_input_tokens": 1685,
+    "cache_read_input_tokens": 10206
+   },
+   "seconds": 2.7,
+   "thinking": "I'm checking the INST cases with k_from_end at 3 or more: 115 decisions, a kind NLL of 7.18, and a CITE over-prediction at 0.93. The lesson says not to add adjust=false rules in round 0, but a weakness submission still works as a diagnosis, so I'll compare against the INST cases where k_from_end is under 3 and see how uniform history handles them."
+  },
+  {
+   "turn": 3,
+   "call": 3,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end>=3"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 339 | 3.544 (3.484-3.607) | 0.026 (0.012-0.035) | 9.770 (9.202-10.098) | 4.436\n1 | 339 | 3.331 (3.271-3.383) | 0.036 (0.027-0.044) | 9.199 (8.700-9.892) | 4.237\n2 | 339 | 3.217 (3.149-3.298) | 0.081 (0.059-0.118) | 8.094 (7.791-8.254) | 3.308\n3 | 339 | 3.154 (3.102-3.187) | 0.084 (0.059-0.097) | 8.448 (7.967-9.149) | 3.946\n4 | 339 | 3.091 (3.053-3.137) | 0.071 (0.053-0.091) | 9.087 (8.569-10.029) | 4.687\n5 | 339 | 3.015 (2.963-3.045) | 0.088 (0.056-0.112) | 9.020 (8.742-9.172) | 4.685\n6 | 339 | 3.018 (2.993-3.034) | 0.104 (0.077-0.133) | 8.822 (8.245-9.506) | 4.467\n7 | 339 | 2.973 (2.957-3.004) | 0.108 (0.077-0.127) | 8.827 (8.414-9.407) | 4.585\n8 | 339 | 2.930 (2.893-3.002) | 0.111 (0.106-0.115) | 9.085 (8.534-9.651) | 4.869"
+  },
+  {
+   "turn": 3,
+   "call": 4,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end<3"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 1741 | 1.727 (1.700-1.757) | 0.229 (0.218-0.243) | 2.764 (2.537-2.984) | 0.235\n1 | 1741 | 1.733 (1.705-1.750) | 0.240 (0.234-0.244) | 2.611 (2.559-2.663) | 0.100\n2 | 1741 | 1.741 (1.717-1.772) | 0.244 (0.236-0.249) | 2.576 (2.510-2.629) | 0.076\n3 | 1741 | 1.754 (1.729-1.796) | 0.242 (0.236-0.250) | 2.802 (2.569-3.039) | 0.284\n4 | 1741 | 1.746 (1.742-1.748) | 0.239 (0.237-0.243) | 2.678 (2.642-2.717) | 0.162\n5 | 1741 | 1.744 (1.736-1.755) | 0.240 (0.233-0.248) | 2.715 (2.523-2.832) | 0.215\n6 | 1741 | 1.746 (1.732-1.763) | 0.235 (0.229-0.242) | 2.743 (2.653-2.920) | 0.231\n7 | 1741 | 1.755 (1.735-1.767) | 0.234 (0.230-0.241) | 2.738 (2.694-2.796) | 0.243\n8 | 1741 | 1.759 (1.753-1.765) | 0.232 (0.229-0.239) | 2.816 (2.679-3.014) | 0.313"
+  },
+  {
+   "turn": 4,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 871,
+    "cache_creation_input_tokens": 1471,
+    "cache_read_input_tokens": 11891
+   },
+   "seconds": 7.5,
+   "thinking": "The old-formula INST kind_nll barely moves under uniform weighting, going from 4.4 to 4.9, so that looks like a real weakness. With 339 decisions and an nll of 9.77 against 2.76, I need to know how much of the score it accounts for, since per-claim weight matters here. I'm planning to submit this as weakness 1, covering INST with k_from_end of at least 3 and its kind_nll, compared against INST with k_from_end under 3. I also want to check the named CITE in-kind figure of 11.9.\n\nNext I'm checking the in-kind rank for NAMED INST, which comes out at 2.45 with an in-kind nll of 4.17. After that I'll look at CITE by lemma_cites_all."
+  },
+  {
+   "turn": 4,
+   "call": 5,
+   "tool": "submit_weakness",
+   "input": {
+    "name": "INST on older formulas (k_from_end>=3): wrong move kind",
+    "where_sql": "kind='INST' and k_from_end>=3",
+    "compare_sql": "kind='INST' and k_from_end<3",
+    "metric": "kind_nll",
+    "explanation": "INST moves on an existential that is 3+ formulas old: the model gives CITE most of the mass (MEET: p_inst 0.05, p_cite 0.93, kind_nll 7.2; NAMED p_cite 0.67; BETA/CLASS ~0.5). kind_nll 4.4-5.4 vs 0.2 for INST on recent formulas, nll ~9.8 vs 2.8. Uniform training does not fix it (kind_nll 4.4 at round 0, 4.9 at round 8). ~340 decisions, mostly one or two per theorem, so it carries a big part of the per-theorem score."
+   },
+   "result": "ACCEPTED as INST on older formulas (k_from_end>=3): wrong move kind. Confirm half: slice 5.330 (516 decisions, 113 theorem groups), comparison 0.258 (compare_sql: kind='INST' and k_from_end<3), gap +5.072, 95% interval [3.998, 6.152]"
+  },
+  {
+   "turn": 4,
+   "call": 6,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when lemma_cites_all is null then 'null' when lemma_cites_all<=1 then 'a<=1' when lemma_cites_all<=10 then 'b<=10' when lemma_cites_all<=100 then 'c<=100' else 'd>100' end cb, lemma_synthetic, count(*) n, count(distinct claim) nc, avg(nll) nll, avg(-ln(p_cite)) knll, avg(ln(1+rank_in_kind)) rk, avg(top1::int) t1, avg(n_cite) ncite from diag where kind='CITE' group by all order by 1,2,3"
+   },
+   "result": "named | cb | lemma_synthetic | n | nc | nll | knll | rk | t1 | ncite\nFalse | a<=1 | False | 25 | 25 | 13.62 | 0.6924 | 7.531 | 0 | 6.258e+04\nFalse | a<=1 | True | 19 | 19 | 10.98 | 0.5975 | 6.152 | 0 | 6.836e+04\nFalse | b<=10 | False | 8 | 8 | 15.09 | 0.1291 | 8.222 | 0 | 6.54e+04\nFalse | b<=10 | True | 7 | 7 | 8.58 | 0.1796 | 4.015 | 0 | 4.946e+04\nFalse | c<=100 | False | 13 | 13 | 10.36 | 0.06352 | 5 | 0.07692 | 6.249e+04\nFalse | c<=100 | True | 4 | 4 | 9.857 | 0.7939 | 3.116 | 0.25 | 2.917e+04\nFalse | d>100 | False | 184 | 174 | 4.419 | 0.06501 | 1.818 | 0.1413 | 5.407e+04\nTrue | a<=1 | False | 24 | 21 | 12.76 | 1.197 | 7.401 | 0 | 5.154e+04\nTrue | a<=1 | True | 19 | 17 | 11.67 | 2.706 | 6.094 | 0 | 4.296e+04\nTrue | b<=10 | False | 26 | 22 | 13.49 | 1.313 | 6.549 | 0 | 4.03e+04\nTrue | b<=10 | True | 28 | 22 | 12.85 | 1.656 | 7.177 | 0 | 4.406e+04\nTrue | c<=100 | False | 32 | 26 | 15.92 | 0.6997 | 7.308 | 0 | 5.306e+04\nTrue | c<=100 | True | 58 | 44 | 11.81 | 1.444 | 6.285 | 0 | 5.118e+04\nTrue | d>100 | False | 85 | 69 | 13.71 | 0.9455 | 6.294 | 0 | 4.904e+04\nTrue | d>100 | True | 19 | 15 | 12.44 | 1.172 | 5.227 | 0 | 2.417e+04"
+  },
+  {
+   "turn": 5,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 470,
+    "cache_creation_input_tokens": 1809,
+    "cache_read_input_tokens": 13362
+   },
+   "seconds": 6.0,
+   "thinking": "Rare lemmas, those cited 100 times or fewer overall, look hard across the board. Among the more frequently cited ones the nll is about 4.4, against roughly 12 for the rest. Named citations are poor whatever their frequency, and for named ones with distance over 100 the rank is around 6.3. Overall, the gap for rare lemmas sits near 6.5.\n\nThe gap is probably confounded with where each lemma comes from. NAMED theorems have 291 decisions and rank around 6.5, while helpers sit near 3.5. Since the rules can't isolate origin on their own, I could try upweighting NAMED theorems to separate the two effects. I should also check how the NAMED CITE numbers moved across earlier versions, since the in-kind nll shifted from 9.09 to 7.95 with v4b."
+  },
+  {
+   "turn": 5,
+   "call": 7,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='CITE' and lemma_cites_all<=100"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 263 | 6.657 (6.613-6.733) | 0.014 (0.008-0.019) | 11.904 (11.259-12.689) | 0.751\n1 | 263 | 6.274 (6.106-6.417) | 0.018 (0.008-0.030) | 11.614 (11.102-12.247) | 0.714\n2 | 263 | 5.923 (5.782-6.034) | 0.034 (0.030-0.038) | 10.761 (10.508-11.025) | 0.616\n3 | 263 | 5.464 (5.301-5.644) | 0.034 (0.030-0.038) | 9.979 (9.697-10.306) | 0.327\n4 | 263 | 5.144 (5.094-5.187) | 0.034 (0.027-0.042) | 9.925 (9.466-10.533) | 0.283\n5 | 263 | 4.860 (4.857-4.865) | 0.042 (0.030-0.057) | 9.739 (9.569-10.025) | 0.323\n6 | 263 | 4.674 (4.645-4.727) | 0.046 (0.030-0.053) | 9.396 (9.363-9.442) | 0.235\n7 | 263 | 4.433 (4.410-4.447) | 0.058 (0.034-0.072) | 8.776 (8.648-8.899) | 0.197\n8 | 263 | 4.368 (4.325-4.439) | 0.060 (0.049-0.068) | 8.929 (8.892-8.949) | 0.181"
+  },
+  {
+   "turn": 5,
+   "call": 8,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin='NAMED'"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 291 | 6.662 (6.519-6.745) | 0.003 (0.000-0.010) | 12.209 (11.387-13.177) | 0.908\n1 | 291 | 6.242 (6.144-6.360) | 0.013 (0.007-0.021) | 11.913 (11.442-12.410) | 0.888\n2 | 291 | 5.924 (5.699-6.053) | 0.014 (0.010-0.017) | 10.954 (10.681-11.287) | 0.731\n3 | 291 | 5.421 (5.269-5.610) | 0.024 (0.017-0.031) | 9.871 (9.274-10.434) | 0.365\n4 | 291 | 5.110 (4.993-5.195) | 0.029 (0.014-0.041) | 10.026 (9.378-10.893) | 0.339\n5 | 291 | 4.812 (4.680-4.917) | 0.050 (0.027-0.062) | 9.996 (9.669-10.538) | 0.399\n6 | 291 | 4.572 (4.502-4.712) | 0.056 (0.048-0.065) | 9.586 (9.498-9.754) | 0.316\n7 | 291 | 4.456 (4.401-4.521) | 0.054 (0.041-0.072) | 9.062 (8.911-9.313) | 0.258\n8 | 291 | 4.404 (4.355-4.489) | 0.052 (0.048-0.055) | 9.227 (9.148-9.302) | 0.235"
+  },
+  {
+   "turn": 6,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 812,
+    "cache_creation_input_tokens": 1652,
+    "cache_read_input_tokens": 15171
+   },
+   "seconds": 7.2,
+   "thinking": "I'm checking whether the CITE rank improvements under uniform training also hold for the rarely cited lemmas, comparing them against the frequently cited ones, since the gap looks larger than I'd expect.\n\nI'm weighing whether the gap between rare and frequent CITE lemmas is real or just noise, so I'll check the overall CITE rank for the heavily cited decisions before deciding the gap is fine to submit."
+  },
+  {
+   "turn": 6,
+   "call": 9,
+   "tool": "submit_weakness",
+   "input": {
+    "name": "CITE of rarely cited lemmas (lemma_cites_all<=100)",
+    "where_sql": "kind='CITE' and lemma_cites_all<=100",
+    "compare_sql": "kind='CITE' and lemma_cites_all>100",
+    "metric": "rank",
+    "explanation": "Citing a lemma that training-pool proofs cite at most 100 times: rank (ln(1+rank_in_kind)) ~6.6 and nll ~12, against ~3.5 rank for frequently cited lemmas (helper CITEs of frequent lemmas: rank 1.8, nll 4.4). Uniform training does move this slice (rank 6.66 -> 4.37 over rounds 0-8), so more CITE draws on it should speed it up; it is mostly NAMED CITE, a large score cell (0.27)."
+   },
+   "result": "ACCEPTED as CITE of rarely cited lemmas (lemma_cites_all<=100). Confirm half: slice 6.483 (344 decisions, 127 theorem groups), comparison 3.046 (compare_sql: kind='CITE' and lemma_cites_all>100), gap +3.437, 95% interval [2.92, 3.899]"
+  },
+  {
+   "turn": 6,
+   "call": 10,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when goal_width<20 then 'a<20' when goal_width<60 then 'b<60' when goal_width<200 then 'c<200' else 'd200+' end gw, count(*) n, avg(nll) nll, avg(-ln(p_inst)) knll, avg(ln(1+rank_in_kind)) rk, avg(top1::int) t1, avg(v_is_fresh::int) fresh, avg(inst_feat_rank) fr, avg(ln(1+inst_feat_rank)) lfr from diag where kind='INST' and k_from_end<3 group by all order by 1,2"
+   },
+   "result": "named | gw | n | nll | knll | rk | t1 | fresh | fr | lfr\nFalse | a<20 | 115 | 1.424 | 0.005273 | 0.8927 | 0.2957 | 0 | 6.148 | 1.197\nFalse | b<60 | 627 | 1.939 | 0.09707 | 1.199 | 0.3078 | 0 | 23.46 | 1.854\nFalse | c<200 | 221 | 2.557 | 0.4217 | 1.452 | 0.3213 | 0 | 90.94 | 2.417\nFalse | d200+ | 39 | 3.36 | 0.781 | 1.746 | 0.3077 | 0 | 347.6 | 3.855\nTrue | a<20 | 46 | 1.334 | 0.129 | 0.565 | 0.4783 | 0 | 2.37 | 0.7278\nTrue | b<60 | 137 | 2.502 | 0.1336 | 1.422 | 0.1606 | 0 | 25.53 | 2.092\nTrue | c<200 | 196 | 3.243 | 0.2444 | 2.164 | 0.07653 | 0 | 351.9 | 3.875\nTrue | d200+ | 360 | 4.749 | 0.5077 | 3.249 | 0.03056 | 0 | 6835 | 6.788"
+  },
+  {
+   "turn": 7,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 454,
+    "cache_creation_input_tokens": 1436,
+    "cache_read_input_tokens": 16823
+   },
+   "seconds": 6.8,
+   "thinking": "I'm noting that the model already beats the symbolic baseline on the INST in-kind ranks, and that in-kind barely shifts under the uniform setting, so it isn't worth pursuing. Next I'll check the SPLIT k_from_end≥1 slice, which is small given 172 decisions with NLL between 0.4 and 3.8, though it still carries some of the score. I also want to compare INST cases where inst_closes is 0 against those where it's above 0, probably again in-kind.\n\nI'm wondering whether the old INST weakness also tracks with n_split, and I'll check that too. The CITE over-prediction among recent INST cases is the more pressing issue for stage B, though I've already covered it. I'd also like to look at the concentrated INST slice with k_from_end≥3 and goal_width, and whether the closing cases matter there, but that may not be needed. Finally, the BETA and OTHER SPLIT parts are small contributors, and the wide-goal NAMED INST in-kind case, with goal_width≥200 at rank 3.25, is worth checking against the uniform history."
+  },
+  {
+   "turn": 7,
+   "call": 11,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end<3 and goal_width>=200"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 399 | 3.026 (2.929-3.102) | 0.071 (0.058-0.095) | 4.573 (4.084-5.022) | 0.449\n1 | 399 | 3.016 (2.979-3.043) | 0.074 (0.063-0.088) | 4.393 (4.246-4.540) | 0.272\n2 | 399 | 3.060 (3.004-3.094) | 0.082 (0.070-0.088) | 4.331 (4.103-4.477) | 0.244\n3 | 399 | 3.061 (2.996-3.186) | 0.079 (0.065-0.095) | 5.180 (4.239-6.143) | 1.023\n4 | 399 | 3.043 (3.036-3.047) | 0.072 (0.068-0.078) | 4.663 (4.512-4.804) | 0.526\n5 | 399 | 3.061 (3.048-3.069) | 0.074 (0.060-0.093) | 4.802 (4.165-5.162) | 0.696\n6 | 399 | 3.064 (3.041-3.082) | 0.076 (0.073-0.078) | 4.950 (4.634-5.496) | 0.801\n7 | 399 | 3.056 (3.029-3.084) | 0.066 (0.060-0.073) | 4.980 (4.832-5.170) | 0.881\n8 | 399 | 3.055 (3.049-3.058) | 0.064 (0.055-0.075) | 5.280 (4.775-6.036) | 1.147"
+  },
+  {
+   "turn": 8,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 576,
+    "cache_creation_input_tokens": 1020,
+    "cache_read_input_tokens": 18259
+   },
+   "seconds": 5.4,
+   "thinking": "The flat result rules out uniform training, leaving the wide-goal INST in-kind cases as the real weakness. I'm not sure a focus rule would help there, though it could be tested with a double weight on wide-goal INST.\n\nI'll submit it as weakness 3, but a focus rule can't restrict to NAMED by itself. Focus conditions can combine origin, kind, and goal_width, so I'll use it without the origin condition."
+  },
+  {
+   "turn": 8,
+   "call": 12,
+   "tool": "submit_weakness",
+   "input": {
+    "name": "INST witness choice in wide goals (goal_width>=200)",
+    "where_sql": "kind='INST' and k_from_end<3 and goal_width>=200",
+    "compare_sql": "kind='INST' and k_from_end<3 and goal_width<200",
+    "metric": "rank",
+    "explanation": "INST on recent formulas in goals with 200+ formulas (mostly NAMED, thousands of INST candidates): in-kind rank ~3.0-3.2 against ~1.3 in narrower goals; top1 3-7%. Uniform training leaves it flat (rank 3.03 at round 0, 3.06 at round 8), so plain draws do not teach it; it is the main part of the NAMED INST cell (0.30 of the score)."
+   },
+   "result": "ACCEPTED as INST witness choice in wide goals (goal_width>=200). Confirm half: slice 2.707 (360 decisions, 77 theorem groups), comparison 1.345 (compare_sql: kind='INST' and k_from_end<3 and goal_width<200), gap +1.362, 95% interval [1.189, 1.56]"
+  },
+  {
+   "turn": 9,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 145,
+    "cache_creation_input_tokens": 698,
+    "cache_read_input_tokens": 19279
+   },
+   "seconds": 2.8,
+   "thinking": "I'm going to spot-check a few of the old INST examples to confirm the pattern holds, possibly pulling one show_examples entry for MEET. After that I'll wrap up."
+  },
+  {
+   "turn": 9,
+   "call": 13,
+   "tool": "show_examples",
+   "input": {
+    "where_sql": "origin='MEET' and kind='INST' and k_from_end>=3",
+    "n": 3
+   },
+   "result": "[MEET] decision 96 of a proof in ZF.Int.2; goal has 92 formulas; the model ranked the human move 30 (0 is best) of 57154, nll 13.10\n   0: ¬set(v0)\n   1: ¬set(v1)\n   2: ¬set(v2)\n   3: ¬set(v3)\n   ...\n   83: ¬set(v28)\n   84: ¬nsucc(v27, v28)\n   85: ¬set(v29)\n   86: ¬snoc(v27, v27, v7, v29)\n   87: snoc(v29, v28, v13, v20)\n   88: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ∃x2. (set(x2) ∧ (eq(v7, x1) ∧ (eq(x0, x2) ∧ ∃x3. (set(x3) ∧ (∀x4. (¬set(x4) ∨ (¬zero(x4) ∨ ∀x5. (¬set(x5) ∨ (¬nsucc(x4, x5) ∨ ∀x6. (¬set(x\n   89: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ (eq(v7, x0) ∧ (eq(v19, x1) ∧ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ ∀x4. (¬set(x4) ∨ (¬nsucc(x3, x4) ∨ ∀x5. (¬set(x5) ∨ (¬snoc(x3,\n   90: ∃x0. (set(x0) ∧ (eq(v7, v7) ∧ (eq(v19, x0) ∧ ∃x1. (set(x1) ∧ (∀x2. (¬set(x2) ∨ (¬zero(x2) ∨ ∀x3. (¬set(x3) ∨ (¬nsucc(x2, x3) ∨ ∀x4. (¬set(x4) ∨ (¬snoc(x2, x2, v7, x4) ∨ s\n   91: eq(v19, v13)\n   human move: INST formula 62 with v13\n\n[MEET] decision 35 of a proof in ZF.equalities; goal has 46 formulas; the model ranked the human move 21 (0 is best) of 9415, nll 13.82\n   0: ¬set(v0)\n   1: ¬function(v1)\n   2: ¬set(v2)\n   3: ¬function(v3)\n   ...\n   37: snoc(v17, v16, v5, v13)\n   38: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ∃x2. (set(x2) ∧ ∃x3. (set(x3) ∧ (eq(x0, x2) ∧ (eq(x1, x3) ∧ ∃x4. (set(x4) ∧ (∀x5. (¬set(x5) ∨ (¬zero(x5) ∨ ∀x6. (¬set(x6) ∨ (¬nsucc(x5, x6\n   39: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ∃x2. (set(x2) ∧ (eq(v9, x1) ∧ (eq(x0, x2) ∧ ∃x3. (set(x3) ∧ (∀x4. (¬set(x4) ∨ (¬zero(x4) ∨ ∀x5. (¬set(x5) ∨ (¬nsucc(x4, x5) ∨ ∀x6. (¬set(x\n   40: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ (eq(v9, x0) ∧ (eq(v11, x1) ∧ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ ∀x4. (¬set(x4) ∨ (¬nsucc(x3, x4) ∨ ∀x5. (¬set(x5) ∨ (¬snoc(x3,\n   41: ∃x0. (set(x0) ∧ (eq(v9, v6) ∧ (eq(v11, x0) ∧ ∃x1. (set(x1) ∧ (∀x2. (¬set(x2) ∨ (¬zero(x2) ∨ ∀x3. (¬set(x3) ∨ (¬nsucc(x2, x3) ∨ ∀x4. (¬set(x4) ∨ (¬snoc(x2, x2, v9, x4) ∨ s\n   42: eq(v11, v5)\n   43: ∃x0. ∃x1. (eq(x0, x1) ∧ ¬eq(x1, x0))\n   44: ∃x0. (eq(v5, x0) ∧ ¬eq(x0, v5))\n   45: eq(v5, v11)\n   human move: INST formula 6 with v10\n\n[MEET] decision 79 of a proof in ZF-Induct.Primrec; goal has 79 formulas; the model ranked the human move 4 (0 is best) of 93616, nll 10.04\n   0: ¬set(v0)\n   1: ¬set(v1)\n   2: ¬set(v2)\n   3: ¬set(v3)\n   ...\n   70: snoc(v33, v32, v10, v29)\n   71: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ∃x2. (set(x2) ∧ ∃x3. (set(x3) ∧ (eq(x0, x2) ∧ (eq(x1, x3) ∧ ∃x4. (set(x4) ∧ (∀x5. (¬set(x5) ∨ (¬zero(x5) ∨ ∀x6. (¬set(x6) ∨ (¬nsucc(x5, x6\n   72: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ∃x2. (set(x2) ∧ (eq(v5, x1) ∧ (eq(x0, x2) ∧ ∃x3. (set(x3) ∧ (∀x4. (¬set(x4) ∨ (¬zero(x4) ∨ ∀x5. (¬set(x5) ∨ (¬nsucc(x4, x5) ∨ ∀x6. (¬set(x\n   73: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ (eq(v5, x0) ∧ (eq(v27, x1) ∧ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ ∀x4. (¬set(x4) ∨ (¬nsucc(x3, x4) ∨ ∀x5. (¬set(x5) ∨ (¬snoc(x3,\n   74: ∃x0. (set(x0) ∧ (eq(v5, v5) ∧ (eq(v27, x0) ∧ ∃x1. (set(x1) ∧ (∀x2. (¬set(x2) ∨ (¬zero(x2) ∨ ∀x3. (¬set(x3) ∨ (¬nsucc(x2, x3) ∨ ∀x4. (¬set(x4) ∨ (¬snoc(x2, x2, v5, x4) ∨ s\n   75: eq(v27, v10)\n   76: ∃x0. ∃x1. (eq(x0, x1) ∧ ¬eq(x1, x0))\n   77: ∃x0. (eq(v10, x0) ∧ ¬eq(x0, v10))\n   78: eq(v10, v27)\n   human move: INST formula 13 with v25"
+  },
+  {
+   "turn": 10,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1039,
+    "cache_creation_input_tokens": 2805,
+    "cache_read_input_tokens": 19977
+   },
+   "seconds": 8.8,
+   "thinking": "The pattern checks out: this is an instance of a much older existential result, consistent with formulas 6, 13, and 62. That settles it, so I'm wrapping up here."
+  },
+  {
+   "turn": 10,
+   "call": 14,
+   "tool": "finish",
+   "input": {
+    "summary": "Round 0 diagnosis (v5, mined negatives). I submitted three weaknesses and all three passed the re-test on the held-back confirm half.\n\n1. **INST on older formulas (k_from_end>=3), metric kind_nll.** On the confirm half the slice is 5.33 against 0.26 for INST on recent formulas (516 decisions, 113 theorem groups, gap interval [4.0, 6.2]).\n   - The model gives CITE most of the probability on these decisions. MEET: p_inst 0.05, p_cite 0.93, kind_nll 7.2. NAMED, BETA and CLASS: p_cite 0.5-0.67.\n   - Plain uniform training does not fix it: kind_nll is 4.4 at round 0 and 4.9 at round 8.\n   - Three MEET examples show the pattern: the proof instantiates an existential added long ago (formula 6, 13 or 62 in goals of 46-92 formulas).\n   - This is the same slice the adjust=false rules of v4b worked on. Following the lessons, add no adjust=false rule in round 0. Check in round 1 whether the mined negatives shrink it, then use the calibration table.\n\n2. **CITE of rarely cited lemmas (lemma_cites_all<=100), metric rank.** On the confirm half the rank is 6.48 against 3.05 for frequently cited lemmas (344 decisions, 127 theorem groups).\n   - It is mostly NAMED CITE. NAMED CITE is poor even for frequently cited lemmas (rank 6.3); helper CITEs of frequent lemmas sit at rank 1.8.\n   - Uniform training does improve this slice steadily (rank 6.66 → 4.37 over rounds 0-8), so more CITE draws could speed it up.\n   - Watch the leak from v4: more CITE training moved probability from INST and SPLIT to CITE in every origin.\n\n3. **INST witness choice in wide goals (goal_width>=200, k_from_end<3), metric rank.** On the confirm half the rank is 2.71 against 1.35 in narrower goals (360 decisions, 77 theorem groups).\n   - These are mostly NAMED decisions with thousands of INST candidates; top1 is 3-7%.\n   - Uniform training leaves it flat (rank 3.03 → 3.06), so it is unclear whether drawing it more often helps. A logit-adjusted focus rule would be a cautious test.\n\n**Ruled out or low value:**\n- SPLIT cells carry very little of the score. SPLIT on older formulas (k_from_end>=1) is weak, but only about 190 decisions.\n- INST witness choice in narrow goals is already better than the symbolic baseline (inst_feat_rank).\n- The kind choice on recent INST decisions is well calibrated: kind_nll 0.1-0.35."
+   },
+   "result": "stage ended"
+  }
+ ],
+ "usage": {
+  "requests": 10,
+  "input_tokens": 22,
+  "output_tokens": 5373,
+  "cache_creation_input_tokens": 22782,
+  "cache_read_input_tokens": 134120
+ },
+ "cost_usd": 0.2483,
+ "tool_calls": 14,
+ "error": null,
+ "seconds": 62.3
+}

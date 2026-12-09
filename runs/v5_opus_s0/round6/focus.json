@@ -1,0 +1,126 @@
+{
+ "lemma_table": "D:\\Stanford\\Coursework\\CS224V\\project_logic-board-game\\data\\tables\\lemmas.parquet",
+ "rules": [
+  {
+   "name": "rare_cite_x2.5",
+   "mult": 1.2574334296829355,
+   "adjust": true,
+   "origin": null,
+   "kind": "CITE",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    null,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    100.0
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "wide_old_inst_x4",
+   "mult": 2.0,
+   "adjust": true,
+   "origin": null,
+   "kind": "INST",
+   "goal_width": [
+    60.0,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "helper_handwritten_cite_x3",
+   "mult": 1.7320508075688772,
+   "adjust": true,
+   "origin": [
+    "ARGS",
+    "BETA",
+    "CLASS",
+    "DEF_AGREE",
+    "DEF_AXIOM",
+    "DEF_CLASS",
+    "DEF_FUNC",
+    "DEF_LIFT",
+    "DEF_TOTAL",
+    "DEF_UNFOLD",
+    "DEF_UNIQ",
+    "EX",
+    "FUNC",
+    "MEET",
+    "SUBST",
+    "UNIQ"
+   ],
+   "kind": "CITE",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    null,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    2000.0
+   ],
+   "lemma_synthetic": false
+  },
+  {
+   "name": "named_wide_inst_kind_x3",
+   "mult": 1.7320508075688772,
+   "adjust": false,
+   "origin": [
+    "NAMED"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    200.0,
+    null
+   ],
+   "k_from_end": [
+    null,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "named_wide_recent_inst_kind_x4",
+   "mult": 4.0,
+   "adjust": false,
+   "origin": [
+    "NAMED"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    200.0,
+    null
+   ],
+   "k_from_end": [
+    null,
+    2.0
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  }
+ ]
+}

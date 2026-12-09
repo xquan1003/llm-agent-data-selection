@@ -1,0 +1,12 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 22 test claims in ZF-ex.Ramsey
+policy <local test dir>/ckpt/v5_m8.pt: 39832 lemmas embedded in 3.2 s
+  BETA_c23450caeb787028_0                            proved 225 expansions, 232 goals, 19.05 s, 9 decisions
+  BETA_08deaf70380f940f_0                            proved 227 expansions, 234 goals, 19.16 s, 9 decisions
+  BETA_3a8dc79dbd45fd32_0                            proved 259 expansions, 280 goals, 20.62 s, 3 decisions
+  BETA_6c7b0e9ce8599a8f_0                            proved 575 expansions, 581 goals, 34.22 s, 9 decisions
+  BETA_c56728c709ba1036_0                            proved 50 expansions, 58 goals, 11.17 s, 3 decisions
+  BETA_e602cb4a745baa76_0                            proved 340 expansions, 400 goals, 24.36 s, 3 decisions
+  BETA_ac7121c5cf583960_0                            proved 867 expansions, 958 goals, 45.00 s, 3 decisions
+  BETA_4409bafd418495b4_0                            proved 638 expansions, 681 goals, 36.32 s, 3 decisions
+ZF-ex.Ramsey: 8 of 22 claims proved and checked (8 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 76.9 s; 1575 batches, 18261 goals ranked, 53.3 s ranking, 0.5 s in the runtime

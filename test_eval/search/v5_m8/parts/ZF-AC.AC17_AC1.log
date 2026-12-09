@@ -1,0 +1,17 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 115 test claims in ZF-AC.AC17_AC1
+policy <local test dir>/ckpt/v5_m8.pt: 31813 lemmas embedded in 2.3 s
+  BETA_be8c39ddf1aa7456_0                            proved 120 expansions, 128 goals, 11.84 s, 9 decisions
+  BETA_75981c825ba14a4b_0                            proved 35 expansions, 40 goals, 8.34 s, 3 decisions
+  BETA_9a44faeef508ad05_0                            proved 0 expansions, 0 goals, 6.50 s, 0 decisions
+  BETA_7958b00db960b2a4_2                            proved 0 expansions, 0 goals, 0.01 s, 0 decisions
+  BETA_f9cb5bb51a74c55c_0                            proved 113 expansions, 121 goals, 5.27 s, 9 decisions
+  BETA_8b76049b535d15a1_0                            proved 111 expansions, 118 goals, 5.23 s, 3 decisions
+  BETA_b5b64691134a084c_0                            proved 84 expansions, 90 goals, 3.88 s, 3 decisions
+  BETA_5b545e9c431537c1_0                            proved 28 expansions, 28 goals, 1.32 s, 3 decisions
+  BETA_275f283fa4fa93fc_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_71d4fc065962220c_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_0570d7d737683e72_0                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  BETA_2177fd411c4683bb_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  BETA_190b817add1048a8_1                            proved 1 expansions, 1 goals, 0.09 s, 1 decisions
+ZF-AC.AC17_AC1: 13 of 115 claims proved and checked (13 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 317.7 s; 7001 batches, 113212 goals ranked, 299.6 s ranking, 2.3 s in the runtime

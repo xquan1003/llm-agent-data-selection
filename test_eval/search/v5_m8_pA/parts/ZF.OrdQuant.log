@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/v5_m8_pA/searched.tsv (eval)
+AIFOL_SPLIT: 15 test claims in ZF.OrdQuant
+policy <local test dir>/ckpt/v5_m8.pt: 18516 lemmas embedded in 1.3 s
+ZF.OrdQuant: 0 of 14 claims proved and checked (0 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform, prior 2,1,2 (budget 20000, dedup: 2.2 s, {'formulas': 112391, 'stale': 200}); 1 restate a lemma, not searched; 42.3 s; 1001 batches, 16640 goals ranked, 35.9 s ranking, 0.3 s in the runtime

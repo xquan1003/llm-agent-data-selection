@@ -1,0 +1,192 @@
+{
+ "_comment": "Dry run of the new plan flow: use with --fork runs/haiku_s0:1 --round 1. Tests plumbing and checks, not judgment.",
+ "A": [
+  [
+   [
+    "slice_history",
+    {
+     "where_sql": "kind = 'CITE' and origin = 'NAMED'"
+    }
+   ]
+  ],
+  [
+   [
+    "run_sql",
+    {
+     "query": "select kind, count(*) n, avg(ln(1 + rank_in_kind)) r, avg(ln(1 + prev_rank_in_kind)) prev_r from diag where origin = 'NAMED' group by 1 order by 1"
+    }
+   ]
+  ],
+  [
+   [
+    "submit_weakness",
+    {
+     "name": "named_cite_low_overlap",
+     "where_sql": "kind = 'CITE' AND origin = 'NAMED' AND cite_overlap_rank >= 50",
+     "metric": "rank",
+     "explanation": "dry run"
+    }
+   ]
+  ],
+  [
+   [
+    "finish",
+    {
+     "summary": "dry run"
+    }
+   ]
+  ]
+ ],
+ "B": [
+  [
+   [
+    "slice_history",
+    {
+     "where_sql": "kind = 'CITE' AND origin = 'NAMED' AND cite_overlap_rank >= 50"
+    }
+   ]
+  ],
+  [
+   [
+    "submit_rule",
+    {
+     "name": "named_cite_v2",
+     "weakness": "named_cite_low_overlap",
+     "weight_sql": "1.0 + n_cite",
+     "prediction": {
+      "slice_sql": "kind = 'CITE'",
+      "metric": "rank",
+      "at_least": 0.1
+     },
+     "hypothesis": "dry run: must be refused, a base-plan rule",
+     "confidence": 0.5
+    }
+   ]
+  ],
+  [
+   [
+    "submit_rule",
+    {
+     "name": "named_cite_only",
+     "weakness": "named_cite_low_overlap",
+     "weight_sql": "case when origin = 'NAMED' and n_cite > 0 then 1.0 else 0.0 end",
+     "kind_weights": {
+      "INST": 0,
+      "SPLIT": 0,
+      "CITE": 1
+     },
+     "prediction": {
+      "slice_sql": "kind = 'CITE' AND origin = 'NAMED' AND cite_overlap_rank >= 50",
+      "metric": "rank",
+      "at_least": 0.3,
+      "guard": {
+       "slice_sql": "kind = 'INST' AND origin = 'NAMED'",
+       "metric": "rank",
+       "max_drop": 0.3
+      }
+     },
+     "hypothesis": "dry run: only the CITE decisions of hand-written theorems",
+     "confidence": 0.8
+    }
+   ]
+  ],
+  [
+   [
+    "submit_rule",
+    {
+     "name": "named_cite_any",
+     "weakness": "named_cite_low_overlap",
+     "weight_sql": "case when origin = 'NAMED' then 2.0 else 1.0 end",
+     "prediction": {
+      "slice_sql": "kind = 'CITE' AND origin = 'NAMED'",
+      "metric": "top10",
+      "at_least": 0.1
+     },
+     "hypothesis": "dry run: must be refused, its slice overlaps named_cite_only's",
+     "confidence": 0.5
+    }
+   ]
+  ],
+  [
+   [
+    "run_pilot",
+    {
+     "rule": "named_cite_only"
+    }
+   ]
+  ],
+  [
+   [
+    "drop_rule",
+    {
+     "rule": "named_cite_only",
+     "reason": "dry run: must be refused, confidence 0.8 and no measured harm"
+    }
+   ]
+  ],
+  [
+   [
+    "drop_rule",
+    {
+     "rule": "named_cite_v2",
+     "reason": "dry run: must be refused"
+    }
+   ]
+  ],
+  [
+   [
+    "finish",
+    {
+     "summary": "dry run"
+    }
+   ]
+  ]
+ ],
+ "C": [
+  [
+   [
+    "submit_allocation",
+    {
+     "uniform_share": 0.6,
+     "rules": [
+      {
+       "rule": "named_cite_v2",
+       "share": 0.2
+      }
+     ],
+     "reason": "dry run: must be refused"
+    }
+   ]
+  ],
+  [
+   [
+    "submit_allocation",
+    {
+     "uniform_share": 0.5,
+     "rules": [
+      {
+       "rule": "named_cite_only",
+       "share": 0.3
+      }
+     ],
+     "reason": "dry run: must be refused (cap)"
+    }
+   ]
+  ],
+  [
+   [
+    "submit_allocation",
+    {
+     "uniform_share": 0.6,
+     "rules": [
+      {
+       "rule": "named_cite_only",
+       "share": 0.2
+      }
+     ],
+     "reason": "dry run"
+    }
+   ]
+  ]
+ ]
+}

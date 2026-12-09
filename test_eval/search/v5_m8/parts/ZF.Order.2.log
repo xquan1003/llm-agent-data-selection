@@ -1,0 +1,5 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 16 test claims in ZF.Order.2
+policy <local test dir>/ckpt/v5_m8.pt: 16727 lemmas embedded in 1.3 s
+  BETA_4d1a6b06fd9903c4_0                            proved 59 expansions, 63 goals, 6.05 s, 5 decisions
+ZF.Order.2: 1 of 16 claims proved and checked (1 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 41.0 s; 1001 batches, 16306 goals ranked, 32.9 s ranking, 0.2 s in the runtime

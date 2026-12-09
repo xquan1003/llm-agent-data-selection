@@ -1,0 +1,3 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.OrderArith,OrderArith.radd_Inr_iff,0,0,budget,1000,1037,26.686,0,18292
+ZF.OrderArith,OrderArith.radd_Inr_Inl_iff,0,0,budget,1000,1001,26.720,0,18320

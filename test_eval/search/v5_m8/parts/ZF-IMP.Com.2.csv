@@ -1,0 +1,9 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-IMP.Com.2,MEET_2176ed325ee2f1ab_C_K_N,0,0,budget,1000,1017,43.214,0,35267
+ZF-IMP.Com.2,Com.bexp.free_iffs.1,0,0,budget,1000,1079,43.537,0,35268
+ZF-IMP.Com.2,MEET_9c2c5a26f2de127a_C_K_N,0,0,budget,1000,1020,43.158,0,35269
+ZF-IMP.Com.2,Com.bexp.free_iffs.2,0,0,budget,1000,1061,43.441,0,35270
+ZF-IMP.Com.2,Com.bexp.free_iffs.3,0,0,budget,1000,1094,43.251,0,35273
+ZF-IMP.Com.2,Com.bexp.free_iffs.4,0,0,budget,1000,1106,43.159,0,35276
+ZF-IMP.Com.2,Com.bexp.free_iffs.5,0,0,budget,1000,1077,43.299,0,35279
+ZF-IMP.Com.2,Com.bexp.free_iffs.6,0,0,budget,1000,1078,43.300,0,35282

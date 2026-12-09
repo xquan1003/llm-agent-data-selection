@@ -1,0 +1,220 @@
+{
+ "weaknesses": {
+  "NAMED INST in wide goals: in-kind rank far worse than helper INST at the same width, and flat under uniform training": {
+   "name": "NAMED INST in wide goals: in-kind rank far worse than helper INST at the same width, and flat under uniform training",
+   "where_sql": "origin = 'NAMED' and kind = 'INST' and goal_width >= 60",
+   "compare_sql": "origin <> 'NAMED' and kind = 'INST' and goal_width >= 60",
+   "metric": "rank",
+   "explanation": "NAMED INST decisions with goal_width >= 60 (658 decisions, ~220 theorems) have mean ln(1+rank_in_kind) of about 3.3 against about 1.85 for helper INST at the same widths (60-119: 2.69 vs 1.57; 120-249: 2.88 vs 2.14; 250+: 3.73 vs 2.99). The gap is also present where the symbolic witness baseline is good (inst_feat_rank < 5 with closing literals: model 1.45 vs helpers 0.71). Uniform training barely moves this slice (rank 3.57 -> 3.46 over 9 rounds, nll gets worse), because NAMED INST is only 2.6% of uniform draws. Carries ~0.19 of score (NAMED INST k_from_end<3) plus 0.08 for old formulas. Candidate fix: a logit-adjusted focus rule on NAMED INST (goal_width >= 60), watching the CITE kind_nll in NAMED/BETA for leak.",
+   "confirm": {
+    "slice": {
+     "decisions": 604,
+     "groups": 121,
+     "value": 3.1235924776070796
+    },
+    "rest": {
+     "decisions": 684,
+     "groups": 62,
+     "value": 1.8687163739308716
+    },
+    "gap": 1.254876103676208,
+    "gap_ci95": [
+     1.04240684129552,
+     1.4997615874845325
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.1235924776070796,
+    "comparison": 1.8687163739308716
+   }
+  },
+  "BETA INST on recent formulas: far fewer top-1 witnesses than MEET INST, and flat under uniform training": {
+   "name": "BETA INST on recent formulas: far fewer top-1 witnesses than MEET INST, and flat under uniform training",
+   "where_sql": "origin = 'BETA' and kind = 'INST' and k_from_end < 3",
+   "compare_sql": "origin = 'MEET' and kind = 'INST' and k_from_end < 3",
+   "metric": "top1",
+   "explanation": "BETA INST on a recent formula (k_from_end < 3; 238 decisions, ~190 theorems) has top1 about 17% and rank 1.54, against about 40% top1 and rank 1.13 for MEET INST on recent formulas, at every goal width (<30: 27% vs 40%; 30-59: 8% vs 38%; 60+: 16% vs 43%). The kind choice is fine there (kind_nll 0.04): the loss is which witness. Unlike MEET, the model barely beats the symbolic witness baseline on BETA (rank 1.54 vs inst_feat_rank 1.63, MEET 1.13 vs 2.0). Uniform training does not move it: top1 0.18-0.20 and rank ~1.48-1.51 in all rounds 0-8. Cell carries ~0.15 of score. Candidate fix: a logit-adjusted focus rule on BETA INST with k_from_end <= 2 (in-kind only), or more BETA theorems via a theorem rule.",
+   "confirm": {
+    "slice": {
+     "decisions": 426,
+     "groups": 67,
+     "value": 0.17136150234741784
+    },
+    "rest": {
+     "decisions": 1072,
+     "groups": 108,
+     "value": 0.36007462686567165
+    },
+    "gap": -0.1887131245182538,
+    "gap_ci95": [
+     -0.2473775053666119,
+     -0.13296738104450756
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.4031380434566956,
+    "comparison": 1.2744565509334231
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "named_inst_wide_inkind": {
+   "s_per_step": 1.6452561000012793,
+   "gpu_peak_gb": 5.41,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 85,
+   "ok": true,
+   "why": null
+  },
+  "named_inst_heavy_theorems": {
+   "s_per_step": 1.5373256200022296,
+   "gpu_peak_gb": 9.06,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 76,
+   "ok": true,
+   "why": null
+  },
+  "beta_inst_recent_inkind": {
+   "s_per_step": 1.6765338199998951,
+   "gpu_peak_gb": 6.21,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 77,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 3. This line is ahead of the uniform lines (diag 1.76 vs 1.91 mean; selection −0.128), but the interval still includes 0.\n\nTwo weaknesses were accepted on the confirm half:\n1. **NAMED INST in wide goals** (`origin='NAMED' and kind='INST' and goal_width>=60`), metric rank.\n   - Confirm half: 3.12 against 1.87 for helper INST at the same widths. The gap is +1.26, 95% interval [1.04, 1.5].\n   - On the discover half the gap holds at every width.\n   - Uniform training barely moves it (rank 3.57 to 3.46 over rounds 0-8, and nll gets worse), because NAMED INST is only 2.6% of uniform draws.\n   - This is in-kind trouble (which witness), not kind choice. NAMED INST kind_nll is already better than uniform (0.43 vs 0.95).\n   - Possible fix: a logit-adjusted focus rule on NAMED INST with goal_width >= 60. Watch the NAMED/BETA CITE kind_nll for leakage.\n2. **BETA INST on recent formulas** (`origin='BETA' and kind='INST' and k_from_end<3`), metric top1.\n   - Confirm half: 17.1% against 36.0% for MEET INST on recent formulas. The gap is −0.19, 95% interval [−0.25, −0.13].\n   - Kind choice is fine there (kind_nll 0.04). On BETA the model barely beats the symbolic witness baseline, while on MEET it clearly does.\n   - Uniform lines are flat: top1 0.18–0.20 in every round 0-8.\n   - Possible fix: a logit-adjusted focus rule on BETA INST with k_from_end <= 2, or more BETA theorems through a theorem rule.\n\nOther things seen, not submitted:\n- **Old-formula INST kind choice is still the largest loss** (the rules may be adding to it). INST with k_from_end >= 3 still loses mostly on kind choice. Kind_nll is 3.7 on MEET, 2.1 on NAMED, 2.4 on CLASS and 1.7 on BETA; together these cells carry about 0.37 of the score. On MEET the model puts about 62% of the mass on CITE.\n  - This was already submitted as a weakness in rounds 0 and 1, so I did not resubmit it.\n  - This round the slice got worse (nll 5.2 to 6.7, kind_nll check −1.0 vs uniform). That coincides with the unadjusted `named_beta_cite_kindfix` rule (CITE ×2.5), which fits the CITE leak from the lessons, but I did not measure the cause. Stage B should weigh that rule's gain on CITE against this cost.\n- **NAMED/BETA CITE kind_nll is still worse than uniform** (NAMED 0.67 vs 0.37) even though that rule was judged effective. In-kind rank there improves steadily under plain uniform training (6.5 to 4.25 by round 8), so no extra in-kind push is needed.\n- **NAMED CITE in-kind rank (about 5.3) is much worse than helper CITE (about 2.3) at every goal width.** This shows up even for frequently cited lemmas: eq_refl ranks 2.8 in NAMED goals vs 0.49 in helper goals. I did not submit it because uniform training already improves it, and more CITE draws risk the same leak.\n- **MEET INST on recent formulas** is the biggest score cell (0.265). Kind choice is fine and the model clearly beats the symbolic baseline; rank grows only with goal width. No weakness there.\n- **The SPLIT old-formula rule was dropped as harmful.** The BETA SPLIT old-formula slice is small (0.022 of score), so I did not pursue it.",
+  "B": "Round 3 plan. I added three rules and left the base plan unchanged.\n\nNew rules, each aimed at an accepted weakness:\n1. **named_inst_wide_inkind**: NAMED INST with goal_width >= 60, ×3, logit-adjusted. In-kind rank is 3.3 here against 1.85 for helper INST at the same widths, and it stays flat under uniform training. Kind choice is already better than uniform. Forecast: rank +0.1 better than the uniform lines, confidence 0.35.\n2. **named_inst_heavy_theorems**: a theorem rule giving 6% of draws to NAMED theorems, weighted by the INST share of their proofs. A focus rule cannot make NAMED theorems drawn more often, and they are only 6% of the pool. Forecast on NAMED INST with goal_width < 60: rank +0.1, confidence 0.3.\n3. **beta_inst_recent_inkind**: BETA INST with k_from_end <= 2, ×2, logit-adjusted. Top1 is 17% here against 36-40% for MEET, and the loss is all in-kind. This is a small bet because uniform training is flat on this slice. Forecast: top1 +0.02, confidence 0.25.\n\nThe three prediction slices don't overlap. Planned draws are INST 52%, SPLIT 38%, CITE 10%, all above the floors.\n\n**Base plan kept as is.** The line is ahead of the uniform lines: diagnosis score 1.76 against a uniform mean of 1.91, selection score -0.128.\n- The two old-formula INST rules came out unclear this round, with old-formula INST nll worsening from 5.2 to 6.7. That slice is still well ahead of uniform (6.69 against 8.45).\n- named_beta_cite_kindfix was confirmed effective and brought NAMED/BETA CITE nll from 11.35 down to 9.73, level with uniform (9.71).\n- The two pulls roughly balance and the net is in our favour, so I weakened or dropped nothing.\n\n**Watch next round:**\n- NAMED CITE and BETA CITE kind_nll, for leakage from the new INST rules. NAMED CITE is 0.89 against a uniform range of 0.44-0.85; BETA CITE is 0.81 against 0.39-0.74.\n- Whether the old-formula INST kind_nll keeps worsening."
+ },
+ "focus_rules": {
+  "named_inst_wide_inkind": {
+   "type": "focus",
+   "weakness": "NAMED INST in wide goals: in-kind rank far worse than helper INST at the same width, and flat under uniform training",
+   "hypothesis": "NAMED INST in wide goals has in-kind rank 3.3 against 1.85 for helper INST at the same widths. It stays flat under uniform training (3.39 to 3.27 over 9 rounds) because NAMED INST gets only about 2.6% of draws, and most of those land on narrow goals. The kind choice is already better than uniform (kind_nll 0.38 vs 0.39-1.25), so the loss here is which witness. Tripling these draws, logit-adjusted so the kind prior stays the same, should teach witness selection in long NAMED contexts. Watch NAMED CITE kind_nll for leakage in the other direction.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     60.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 60, false)",
+   "mult": 3.0,
+   "prediction": {
+    "slice_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 60, false)",
+    "metric": "rank",
+    "at_least": 0.1
+   },
+   "adjust": true,
+   "confidence": 0.35,
+   "matched_share_before": 0.0191,
+   "plan_draws_by_kind": {
+    "INST": 0.5019,
+    "SPLIT": 0.4021,
+    "CITE": 0.096
+   },
+   "matched_share_after": 0.0287
+  },
+  "beta_inst_recent_inkind": {
+   "type": "focus",
+   "weakness": "BETA INST on recent formulas: far fewer top-1 witnesses than MEET INST, and flat under uniform training",
+   "hypothesis": "BETA INST on recent formulas has 17% top1 against 36-40% for MEET, and the model barely beats the symbolic witness baseline. The kind choice is fine (kind_nll 0.04), so the loss is all in-kind. The extra INST draws of the old-formula rules went to old formulas, not to this slice. Doubling these draws, logit-adjusted, tests whether more examples teach the BETA witness pattern (often the bound term of the beta redex). Uniform training is flat here, so this is a modest bet with a small mult. Watch BETA CITE kind_nll for leakage.",
+   "condition": {
+    "origin": [
+     "BETA"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     2.0
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('BETA') and kind = 'INST' and coalesce(k_from_end <= 2, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "origin in ('BETA') and kind = 'INST' and coalesce(k_from_end <= 2, false)",
+    "metric": "top1",
+    "at_least": 0.02
+   },
+   "adjust": true,
+   "confidence": 0.25,
+   "matched_share_before": 0.0436,
+   "plan_draws_by_kind": {
+    "INST": 0.524,
+    "SPLIT": 0.3789,
+    "CITE": 0.097
+   },
+   "matched_share_after": 0.0632
+  }
+ },
+ "theorem_rules": {
+  "named_inst_heavy_theorems": {
+   "weakness": "NAMED INST in wide goals: in-kind rank far worse than helper INST at the same width, and flat under uniform training",
+   "hypothesis": "NAMED theorems are 6% of the pool, and NAMED INST is only 2.6% of draws. A focus rule cannot raise how often NAMED theorems are drawn, so this rule gives 6% of draws to NAMED theorems, weighted by the INST share of their proofs. That roughly doubles NAMED INST draws, narrow goals included (the focus rule covers the wide ones). NAMED INST is the second-largest score cell (0.26), and its in-kind nll (4.0) has not moved under uniform training. More NAMED context should improve the witness rank in narrow NAMED goals too.",
+   "weight_sql": "case when origin = 'NAMED' and usable > 0 then n_inst * 1.0 / usable else 0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "origin = 'NAMED' and kind = 'INST' and goal_width < 60",
+    "metric": "rank",
+    "at_least": 0.1
+   },
+   "confidence": 0.3,
+   "pool": {
+    "claims_with_weight": 5875,
+    "effective_claims": 5701,
+    "largest_claim_share": 0.0002647749802062418,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.4484,
+     "SPLIT": 0.4049,
+     "CITE": 0.1467
+    },
+    "named_draws_by_kind": {
+     "INST": 0.4484,
+     "SPLIT": 0.4049,
+     "CITE": 0.1467
+    }
+   },
+   "type": "theorem",
+   "share": 0.06,
+   "plan_draws_by_kind": {
+    "INST": 0.5075,
+    "SPLIT": 0.3917,
+    "CITE": 0.1008
+   }
+  }
+ }
+}

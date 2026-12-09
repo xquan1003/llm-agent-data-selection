@@ -1,0 +1,159 @@
+{
+ "weaknesses": {
+  "NAMED INST in wide goals (>=150 formulas): kind head puts the mass on CITE, worsening every round": {
+   "name": "NAMED INST in wide goals (>=150 formulas): kind head puts the mass on CITE, worsening every round",
+   "where_sql": "kind='INST' and origin='NAMED' and goal_width>=150",
+   "compare_sql": "not (kind='INST' and origin='NAMED' and goal_width>=150) and kind in ('INST')",
+   "metric": "top10",
+   "explanation": "Discover: 477 decisions / 98 theorems; top10 0.09 vs ~0.6 for other INST; kind_nll 5.5 vs ~1.0, model's top move is CITE in 387/477, although in wide NAMED goals INST is the most common human move (477 INST vs 134 CITE vs 348 SPLIT). In-kind rank is flat (3.4-3.7 over all rounds) but nll rose 5.9 -> 10.3 and top10 0.18 -> 0.09 since round 0: this is the main driver of the harmed NAMED INST kind-check cell (+1.17 kind_nll). The plan's class_wide_fullmix (helper wide proofs) did not move it (-0.03 top10, harmful_guard), so the weakness is not covered by a working rule; narrower NAMED INST (<50 formulas) has kind_nll ~0.6.",
+   "confirm": {
+    "slice": {
+     "decisions": 390,
+     "groups": 85,
+     "value": 0.09230769230769231
+    },
+    "rest": {
+     "decisions": 2726,
+     "groups": 152,
+     "value": 0.7179016874541453
+    },
+    "gap": -0.625593995146453,
+    "gap_ci95": [
+     -0.6781844884413035,
+     -0.5750272260861192
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.350411254077834,
+    "comparison": 1.4812642982612751
+   }
+  },
+  "CITE of a part-rare real lemma that literal overlap does not find (cites_part<100, non-synthetic, cite_overlap_rank>=20)": {
+   "name": "CITE of a part-rare real lemma that literal overlap does not find (cites_part<100, non-synthetic, cite_overlap_rank>=20)",
+   "where_sql": "kind='CITE' and not lemma_synthetic and lemma_cites_part<100 and cite_overlap_rank>=20",
+   "compare_sql": "not (kind='CITE' and not lemma_synthetic and lemma_cites_part<100 and cite_overlap_rank>=20) and kind in ('CITE')",
+   "metric": "rank",
+   "explanation": "Discover: 173 decisions (~145 theorems), rank ~4.8 (top10 ~0.2) vs ~1.9 for the other CITEs; the same rare real lemmas when literal overlap ranks them in the top 20 are at ~2.0, frequent lemmas ~0.9-1.9 and synthetic ~2.2, so the weakness is the rare lemmas whose connection to the goal is not lexical. Both NAMED (105, rank ~4.8) and helper (68, ~4.0) show it. In-kind rank barely moved from the previous model (prev ~5.0), and the rule that targeted rare real cites (rare_real_cite_small) has been dropped from the plan, so it is uncovered now. Comparison: same move kind (other CITEs).",
+   "confirm": {
+    "slice": {
+     "decisions": 293,
+     "groups": 108,
+     "value": 3.9069521566364913
+    },
+    "rest": {
+     "decisions": 504,
+     "groups": 130,
+     "value": 1.570768690303099
+    },
+    "gap": 2.3361834663333925,
+    "gap_ci95": [
+     1.9930771708070483,
+     2.695744627204836
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.9069521566364913,
+    "comparison": 1.570768690303099
+   }
+  },
+  "NAMED INST on the newest existential in mid-width goals (30-149 formulas): witness rarely top-1": {
+   "name": "NAMED INST on the newest existential in mid-width goals (30-149 formulas): witness rarely top-1",
+   "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and goal_width between 30 and 149",
+   "compare_sql": "not (kind='INST' and k_from_end=0 and origin='NAMED' and goal_width between 30 and 149) and kind in ('INST')",
+   "metric": "top1",
+   "explanation": "Discover: 241 decisions / ~95 theorems, top1 0.12 (in-kind top1 0.15) vs 0.34 for helper newest-existential INST in goals of the same width (612 decisions), with similar nv (~22 vs 24) and n_exists; NAMED has somewhat more INST candidates (~1100 vs ~800) but helper top1 does not fall with n_inst. Flat for 8 rounds (top1 0.12-0.16, rank ~1.7-1.8) while helpers sit at ~0.34. Separate from the wide-goal NAMED INST weakness (that one is a kind-choice failure; here kind_nll is only ~0.5 and the miss is mostly the witness choice). No rule in the plan targets NAMED newest INST outside wide goals.",
+   "confirm": {
+    "slice": {
+     "decisions": 281,
+     "groups": 88,
+     "value": 0.06761565836298933
+    },
+    "rest": {
+     "decisions": 2835,
+     "groups": 151,
+     "value": 0.2345679012345679
+    },
+    "gap": -0.16695224287157856,
+    "gap_ci95": [
+     -0.204200095448665,
+     -0.13037353652665482
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.8739071844980584,
+    "comparison": 1.6994775828242104
+   }
+  }
+ },
+ "rules": {
+  "helper_rare_cite_dense": {
+   "weakness": "CITE of a part-rare real lemma that literal overlap does not find (cites_part<100, non-synthetic, cite_overlap_rank>=20)",
+   "hypothesis": "Rare real lemmas whose link to the goal is not lexical can only be learnt from more (goal, rare lemma) pairs; the slice falls ~0.2/round under general training, about as fast as the other CITEs (4.62->4.39 vs 1.75->1.62 last round), so the gap closes only if rare cites get a bigger share. The one round with a 0.2-share rare-cite rule (round 5) saw this sub-slice fall 0.48 vs 0.17 for the comparison on discover; the later rounds at lower shares were mixed. That rule drew NAMED x3 and pushed CITE share up, and its draws were blamed for the NAMED INST kind drift (kind_nll up). The NAMED INST cell is harmed again now (+1.17) and worsens every round, so this rule draws no NAMED theorems. It draws helper proofs with no schema-instance cites whose least-cited lemma is part-rare (<100, x2 if <10), with weight 1/usable. A proof is guaranteed at least one rare real cite, so this weight gives the highest density of rare cites per drawn decision (lower bound ~3% of draws vs ~2.5% for uniform, and probably 2-3x more among CITE decisions). Because the CITE share of the draws (~9%) is the helpers' natural share, the rule changes which lemma the CITE decisions cite, not how often CITE is the right move, so it should not push the kind head toward CITE. Mainly MEET/BETA, ~22k theorems, mean ~50 decisions. Low confidence: the enrichment is modest (~20-40% more rare-cite exposure at a 0.2 share), the rule's goals are narrow helper goals while ~60% of the slice is NAMED (transfer of lemma knowledge across origins is untested), and my central estimate of the relative effect is ~0.1-0.15, below the 0.3 needed.",
+   "weight_sql": "case when origin<>'NAMED' and n_cite>0 and synthetic_cites=0 and coalesce(min_lemma_freq,1000)<100 and usable between 20 and 3000 then (1.0/usable)*(case when min_lemma_freq<10 then 2 else 1 end) else 0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "kind='CITE' and not lemma_synthetic and lemma_cites_part<100 and cite_overlap_rank>=20",
+    "metric": "rank",
+    "at_least": 0.3,
+    "guard": {
+     "slice_sql": "kind='CITE' and not (not lemma_synthetic and lemma_cites_part<100 and cite_overlap_rank>=20)",
+     "metric": "rank",
+     "max_drop": 0.15
+    }
+   },
+   "confidence": 0.12,
+   "pool": {
+    "claims_with_weight": 21560,
+    "effective_claims": 12455,
+    "largest_claim_share": 0.00022098952889664268,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.383,
+     "SPLIT": 0.5262,
+     "CITE": 0.0908
+    },
+    "named_draws_by_kind": {
+     "INST": 0.0,
+     "SPLIT": 0.0,
+     "CITE": 0.0
+    }
+   }
+  }
+ },
+ "pilots": {},
+ "smoke": {
+  "helper_rare_cite_dense": {
+   "s_per_step": 1.001102269999683,
+   "gpu_peak_gb": 2.83,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 46,
+   "baseline_s_per_step": 2.160584114000085,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": {
+  "uniform_share": 0.715,
+  "rules": {
+   "named_synth_cite_fullmix": 0.075,
+   "class_wide_fullmix": 0.06,
+   "helper_rare_cite_dense": 0.15
+  },
+  "new": {
+   "helper_rare_cite_dense": 0.15
+  },
+  "base": {
+   "named_synth_cite_fullmix": 0.075,
+   "class_wide_fullmix": 0.06
+  },
+  "reason": "Base plan fixed at 0.135 (named_synth_cite_fullmix 0.075, class_wide_fullmix 0.060). helper_rare_cite_dense gets 0.15. It had no pilot, so its cap is 0.20. It also has low confidence (0.12), and its own central estimate (~0.1-0.15 relative) is below the 0.3 it needs. It draws no NAMED theorems, and it trains CITE at the helpers' natural ~9% share with the full loss. So it should not push the NAMED kind head toward CITE, which is the drift that got rare_real_cite_small marked harmful_guard. But it draws mostly MEET/BETA proofs, ~52% of them SPLIT decisions. Earlier MEET/BETA-heavy rules (meet_inst_small, helper_small_split_beta) were harmful and came with a helper SPLIT kind_nll regression. Helper CITE top1 also just fell (-0.040). So I gave it a moderate share, not the full 0.20: still enough to make the rare-cite enrichment measurable (round 5's 0.2 share is the only positive signal), with less exposure to helper kind drift. The next check decides whether it stays. Uniform is 0.715, of which the repair takes 0.10 for NAMED-only uniform draws (natural kind mix). That leaves 0.615 plain uniform, well above 30%. This weights the round toward what the model already knows, given the worsening NAMED INST kind_nll (+1.17) and the three harmful_guard verdicts from last round. All rules together are 0.285, under the 0.70 limit; new rules are 0.15, under 0.40."
+ },
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Three distinct weaknesses accepted. The third (NAMED newest-existential INST in mid-width goals) went in twice by mistake in one parallel call. Both copies have the same condition and the same confirm-half result, so the plan should treat them as one weakness, not two.\n\n1. NAMED INST in wide goals (goal_width>=150), metric top10. Confirm half: 0.09 against 0.72, gap -0.63, interval [-0.68, -0.58]. This is the main cause of the harmed NAMED INST cell in the kind check. In-kind rank has stayed flat over all rounds, while nll rose from 5.9 to 10.3 since round 0 because the model's top move is now a CITE in 387 of 477 such decisions. In these goals INST is in fact the most common human move. The plan's class_wide_fullmix did not move it (top10 -0.03, verdict harmful_guard), so it is not covered by a working rule.\n\n2. CITE of a lemma that is real (not synthetic), rarely cited in its part (lemma_cites_part<100) and not found by literal overlap (cite_overlap_rank>=20), metric rank. Confirm half: 3.91 against 1.57, gap +2.34, interval [1.99, 2.70]. The same rare lemmas rank about 2.0 when literal overlap puts them in its top 20, so the failure is lemmas whose link to the goal is not lexical. It shows in both NAMED and helper proofs. Since rare_real_cite_small was dropped from the plan, nothing targets it.\n\n3. NAMED INST on the newest existential in goals of 30-149 formulas, metric top1. Confirm half: 0.068 against 0.235, gap -0.17, interval [-0.20, -0.13]. Discover-half top1 has stayed between 0.12 and 0.16 for 8 rounds, while helper decisions of the same width sit at about 0.34 with similar nv and n_exists. The kind choice is mostly right here (kind_nll about 0.5), so the miss is mainly which witness is picked.\n\nRuled out or not submitted:\n- SPLIT: fine everywhere except on older conjunctions, a weakness already known from rounds 1 and 5.\n- NAMED CITE of synthetic or frequent lemmas: already targeted by named_synth_cite_fullmix, and improving.\n- Helper INST in wide goals: too few decisions (76).\n- Helper INST/SPLIT on older formulas: known since round 1 and slowly improving (rank 1.38 to 1.03).\n- NAMED no-op re-instantiations of older existentials (changes_goal=false): look like noise in the labels rather than something training can fix.",
+  "B": "I submitted one new rule, for the rare-cite weakness, at low confidence (0.12). I submitted nothing for the other two weaknesses, because 8 rounds of history show no sampling change has moved them.\n\n**Rule submitted: helper_rare_cite_dense** (weakness: rare real lemmas that literal overlap does not find)\n- **Hypothesis:** these lemmas can only be learnt from more (goal, rare lemma) pairs. The slice falls about 0.2 rank per round, but so do the other CITEs, so the gap stays.\n- **Evidence for:** in round 5, with a 0.2-share rare-cite rule, this sub-slice fell 0.48 against 0.17 for the comparison (discover half). Later rounds, at smaller shares, were mixed.\n- **Weight:** helper proofs only, with no schema-instance cites and a least-cited lemma that is rare in its part (doubled if cited fewer than 10 times), weighted by 1/usable. Every such proof has at least one rare real cite, and small proofs have the most per drawn decision.\n- **Why no NAMED theorems:** the NAMED INST cell is harmed and gets worse every round, and the earlier rare-cite rule that weighted NAMED proofs ×3 was blamed for pushing NAMED INST toward CITE.\n- **Accepted card:** 9% CITE / 38% INST / 53% SPLIT draws (CITE is close to the helpers' own share, so it should not tilt the choice between move kinds), no NAMED draws, about 21.6k theorems with weight, 2.8 GB GPU, 1.0 s per step.\n- **Prediction:** slice rank falls at least 0.3 more than the other CITEs; guard: the other CITEs' rank rises by no more than 0.15.\n- **Confidence 0.12:** rare cites get only about 20–40% more exposure, about 60% of the slice is NAMED (whether lemma knowledge carries over from helper proofs is untested), and my central estimate of the effect is 0.1–0.15.\n\n**Not submitted: NAMED INST in wide goals (≥150 formulas)**\n- The model now ranks INST far below CITE in these goals: nll rose from 5.9 to 10.3 since round 0 while the ranking among INST moves stayed flat, and the wider the goal the worse it is.\n- Every way of adding wide data has failed:\n  - Drawing wide NAMED proofs in their natural mix (round 4) made it worse: nll 6.2 → 7.6.\n  - Wide class-construction helper proofs (round 7) moved neither this slice (−0.03 top10) nor the helpers' own wide INST.\n  - Low-CITE wide NAMED proofs are too few (about 60) for a rule.\n- Even helper wide INST is getting worse, so the drift seems to come from training on wide-goal CITEs, not from too little INST data. I left it to the script's NAMED repair draws and the shrinking CITE-heavy rules already in the plan.\n\n**Not submitted: NAMED newest-existential INST in mid-width goals**\n- Top1 has been flat for 8 rounds, and so have its sub-slices and the helper INST decisions of the same width, whatever the draws.\n- About half of the gap is a difference in mix: 24% of the helper decisions are cases where the closing-literal baseline puts the witness first, against 10% of the NAMED ones.\n- Choosing the witness does not respond to data at these volumes, so I see no rule likely to reach +0.03 top1."
+ }
+}

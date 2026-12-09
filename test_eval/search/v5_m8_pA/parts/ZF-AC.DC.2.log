@@ -1,0 +1,13 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/v5_m8_pA/searched.tsv (eval)
+AIFOL_SPLIT: 62 test claims in ZF-AC.DC.2
+policy <local test dir>/ckpt/v5_m8.pt: 54680 lemmas embedded in 5.8 s
+  MEET_c689705027e9a9d6_2_K                          proved 544 expansions, 612 goals, 39.87 s, 15 decisions
+  MEET_3904b5df41b7e906_2_K                          proved 457 expansions, 540 goals, 34.46 s, 15 decisions
+  MEET_e21474a5a84f7e78_0_K_N                        proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  BETA_2ac5fbbb3eda044a_0                            proved 76 expansions, 82 goals, 5.26 s, 3 decisions
+  BETA_c92093479f451764_0                            proved 59 expansions, 63 goals, 4.22 s, 6 decisions
+  BETA_e7c51a56c4a89c09_0                            proved 52 expansions, 57 goals, 3.77 s, 6 decisions
+  BETA_3d8345da89ba6142_0                            proved 871 expansions, 953 goals, 57.29 s, 9 decisions
+  BETA_7e463f54eb496898_0                            proved 83 expansions, 96 goals, 5.15 s, 3 decisions
+  BETA_d06fe118a4ffd2d2_0                            proved 39 expansions, 44 goals, 2.56 s, 9 decisions
+ZF-AC.DC.2: 9 of 62 claims proved and checked (9 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform, prior 2,1,2 (budget 20000, dedup: 8.5 s, {'formulas': 363138, 'stale': 1272}); 0 restate a lemma, not searched; 254.9 s; 3998 batches, 61728 goals ranked, 224.5 s ranking, 1.4 s in the runtime

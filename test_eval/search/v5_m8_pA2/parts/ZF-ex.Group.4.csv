@@ -1,0 +1,10 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.Group.4,MEET_b6929c7a2883748b_3_K_N,0,0,budget,1000,1083,52.669,0,58390
+ZF-ex.Group.4,MEET_a7594f2b1d877b52_1_K_N,0,0,budget,1000,1162,53.240,0,58391
+ZF-ex.Group.4,MEET_4d85da56d85d3f91_0_K_N,0,0,budget,1000,1074,53.241,0,58392
+ZF-ex.Group.4,MEET_4d85da56d85d3f91_0_K,0,0,budget,1000,1065,53.242,0,58393
+ZF-ex.Group.4,MEET_a7594f2b1d877b52_1_K,0,0,budget,1000,1151,53.243,0,58394
+ZF-ex.Group.4,MEET_b6929c7a2883748b_3_K,0,0,budget,1000,1001,53.244,0,58395
+ZF-ex.Group.4,Group.group_hom.inv_closed,0,0,budget,1000,1042,53.245,0,58396
+ZF-ex.Group.4,Group.comm_group.intro,0,0,budget,1000,1004,53.245,0,58500
+ZF-ex.Group.4,Group.group.coset_mult_one,0,0,budget,1000,1124,52.510,0,59152

@@ -1,0 +1,17 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.Primes,ARGS_cc338b87a05cb694,0,0,budget,1000,1007,64.458,0,48394
+ZF-ex.Primes,BETA_3a54eb20b70ad574_2,1,1,,0,0,5.445,0,48395
+ZF-ex.Primes,CLASS_cc338b87a05cb694,0,0,budget,1000,1005,64.460,0,48396
+ZF-ex.Primes,MEET_1834fe541fa3205f_0_K_N,0,0,budget,1000,1001,64.461,0,48397
+ZF-ex.Primes,ARGS_ab562b4b598112db,0,0,budget,1000,1076,64.462,0,48398
+ZF-ex.Primes,MEET_eee1afb5449d132b_3_K,0,0,budget,1000,1001,64.463,0,48399
+ZF-ex.Primes,MEET_eee1afb5449d132b_3_K_N,0,0,budget,1000,1113,63.146,0,48400
+ZF-ex.Primes,BETA_358704c433673a70_1,0,0,budget,1000,1197,64.372,0,48401
+ZF-ex.Primes,CLASS_ab562b4b598112db,0,0,budget,1000,1001,64.464,0,48402
+ZF-ex.Primes,MEET_e0ed62a1626c5a56_0_K_N,0,0,budget,1000,1060,64.464,0,48403
+ZF-ex.Primes,BETA_3ce67672c80fb321_3,0,0,budget,1000,1254,64.168,0,48404
+ZF-ex.Primes,MEET_54433307fd4f5748_1_K_N,0,0,budget,1000,1041,64.465,0,48405
+ZF-ex.Primes,MEET_dbf44f12c522a213_C_K_N,0,0,budget,1000,1151,64.466,0,48407
+ZF-ex.Primes,Primes.dvd_mult_left,0,0,budget,1000,1025,64.467,0,48408
+ZF-ex.Primes,MEET_14b4dcbcd17f1209_C_K_N,0,0,budget,1000,1131,64.415,0,48446
+ZF-ex.Primes,Primes.gcd_0,0,0,budget,1000,1111,63.871,0,48455

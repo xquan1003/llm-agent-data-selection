@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.CoUnit,BETA_52c4d7787cc366ba_0,0,0,budget,1000,1055,39.385,0,89850
+ZF-ex.CoUnit,MEET_1c0bf6f81600a6b9_1_K,1,1,,378,417,26.350,17,89851
+ZF-ex.CoUnit,BETA_768fb9d63d34c775_2,0,0,budget,1000,1108,39.290,0,89853
+ZF-ex.CoUnit,CoUnit.counit.intros,0,0,budget,1000,1023,39.358,0,89859

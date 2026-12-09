@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 6 test claims in ZF-Resid.Reduction
+policy <local test dir>/ckpt/v5_m8.pt: 49002 lemmas embedded in 4.4 s
+ZF-Resid.Reduction: 0 of 2 claims proved and checked (0 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 4 restate a lemma, not searched; 54.1 s; 1001 batches, 2145 goals ranked, 22.3 s ranking, 0.1 s in the runtime

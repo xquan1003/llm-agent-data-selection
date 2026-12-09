@@ -1,0 +1,248 @@
+{
+ "weaknesses": {
+  "INST on older formulas (k_from_end>=3): which formula/witness": {
+   "name": "INST on older formulas (k_from_end>=3): which formula/witness",
+   "where_sql": "kind='INST' and k_from_end>=3",
+   "compare_sql": "kind='INST' and k_from_end=0",
+   "metric": "rank",
+   "explanation": "With mined negatives the kind choice on old-formula INST is mostly fixed (kind_nll 0.47 helper / 0.93 NAMED, uniform ~4.4), but the in-kind rank is still bad: mean ln(1+rank_in_kind) 3.29 vs ~1.8 on k_from_end=0 INST (NAMED 5.7 vs 2.4; helper 1.95 vs 1.28); nll 5.3 vs ~2.6. The symbolic baseline inst_feat_rank beats the model here (NAMED old with inst_closes=1: model 5.56 vs feature 3.13, feature better on 88% of decisions; helper 1.73 vs 1.16), while at k=0 the model beats the baseline by far. Under uniform training the slice's rank only creeps from 3.54 to 2.93 over 9 rounds (k=0 is flat at ~1.74), so it is trainable but rarely drawn (~15% of INST decisions).",
+   "confirm": {
+    "slice": {
+     "decisions": 516,
+     "groups": 113,
+     "value": 2.8564701840285314
+    },
+    "rest": {
+     "decisions": 2584,
+     "groups": 156,
+     "value": 1.5442153513483026
+    },
+    "gap": 1.3122548326802288,
+    "gap_ci95": [
+     1.0911976062698205,
+     1.6164002389312946
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.8564701840285314,
+    "comparison": 1.5442153513483026
+   }
+  },
+  "Helper CITE in wider goals (goal_width>=40): CITE kind under-predicted": {
+   "name": "Helper CITE in wider goals (goal_width>=40): CITE kind under-predicted",
+   "where_sql": "kind='CITE' and origin<>'NAMED' and goal_width>=40",
+   "compare_sql": "kind='CITE' and origin<>'NAMED' and goal_width<40",
+   "metric": "kind_nll",
+   "explanation": "Side effect of the mined negatives: helper CITE decisions now get too little CITE mass (MEET/CLASS/OTHER CITE flagged WORSE than every uniform seed in kind_nll). It is concentrated in wider goals: kind_nll 0.92 (93 decisions) vs 0.34 in narrower helper CITE goals; by width 0.28 (<30), 0.51 (30-60), 0.99 (60-120), 1.58 (120+). The uniform lines have kind_nll 0.14 on this same slice at round 1 (0.04 by round 8), so the kind is learnable here; in-kind rank (1.96) is already better than uniform (2.44). Common lemmas (eq_symm, TUPLE_CONG_2, ...) with good in-kind rank lose most of their nll to the kind choice (TUPLE_CONG_2 kind_nll 1.38).",
+   "confirm": {
+    "slice": {
+     "decisions": 162,
+     "groups": 48,
+     "value": 0.7480616461508708
+    },
+    "rest": {
+     "decisions": 287,
+     "groups": 68,
+     "value": 0.488605222091118
+    },
+    "gap": 0.2594564240597528,
+    "gap_ci95": [
+     0.0671591221053055,
+     0.47129381088597344
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.6883467952254307,
+    "comparison": 2.444886760185486
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {},
+ "allocation": null,
+ "rejected": [
+  {
+   "stage": "B",
+   "input": {
+    "name": "mid_freq_cite_x2",
+    "kind": "CITE",
+    "lemma_cites_all_min": 101,
+    "lemma_cites_all_max": 1000,
+    "mult": 2,
+    "adjust": true,
+    "prediction": {
+     "slice_sql": "kind='CITE' and lemma_cites_all>100 and lemma_cites_all<=1000 and (origin='NAMED' or goal_width<40)",
+     "compare_sql": "kind='CITE' and lemma_cites_all>1000 and (origin='NAMED' or goal_width<40)",
+     "metric": "rank",
+     "at_least": 0.15
+    },
+    "confidence": 0.25,
+    "hypothesis": "Lemmas cited 101-1000 times fall between rare_cite (<=100) and the common lemmas the model already knows: in-kind rank 4.06 (median rank 48), and plain training keeps improving it over the whole schedule (uniform 5.85 -> 3.88), so it is trainable and the round-1 jump under mined negatives shows the signal is strong. Drawing them 2x (logit-adjusted) extends what made rare_cite effective to the next frequency band."
+   },
+   "why": "the prediction slice has 81 decisions of 56 theorem groups on the confirm half (need 100 and 20) to be checked"
+  },
+  {
+   "stage": "B",
+   "input": {
+    "name": "mid_freq_cite_x2",
+    "kind": "CITE",
+    "lemma_cites_all_min": 101,
+    "lemma_cites_all_max": 1000,
+    "mult": 2,
+    "adjust": true,
+    "prediction": {
+     "slice_sql": "kind='CITE' and lemma_cites_all>100 and lemma_cites_all<=1000",
+     "compare_sql": "kind='CITE' and lemma_cites_all>1000",
+     "metric": "rank",
+     "at_least": 0.15
+    },
+    "confidence": 0.25,
+    "hypothesis": "Lemmas cited 101-1000 times fall between rare_cite (<=100) and the common lemmas the model already knows: in-kind rank 4.06 (median rank 48), and plain training keeps improving it over the whole schedule (uniform 5.85 -> 3.88), so it is trainable. Drawing them 2x (logit-adjusted) extends what made rare_cite effective to the next frequency band."
+   },
+   "why": "the prediction slice has 95 decisions of 61 theorem groups on the confirm half (need 100 and 20) to be checked"
+  }
+ ],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 1. The line's score is 1.487 against a uniform mean of about 2.03. Most of the lead is in the choice of move kind: the mined negatives cut MEET INST kind_nll from about 1.19 (uniform) to 0.095, and CITE is now calibrated overall (mean p_cite equals CITE's share of decisions in every origin group). What is left of the score is mostly which move inside the right kind: INST in-kind nll is 1.8 to 4.0, against about 0.1 to 0.3 for the kind choice.\n\nAccepted on the confirm half:\n1. **INST on older formulas** (kind='INST' and k_from_end>=3), metric rank. The slice scores 2.86 against 1.54 for INST at k_from_end=0; interval [1.09, 1.62], 516 decisions. The simple inst_feat_rank baseline beats the model here: on NAMED old-formula INST with inst_closes=1 it ranks better on 88% of decisions (mean 3.13 against 5.56). Plain training only slowly improves the slice (uniform rank 3.54 at round 0, 2.93 at round 8). Its kind_nll is now 0.47 for helpers and 0.93 for NAMED (uniform about 4.4), so a stage-B rule here should be logit-adjusted (adjust=true), not an adjust=false kind push.\n2. **Helper CITE in wider goals** (goal_width>=40), metric kind_nll. The slice scores 0.75 against 0.49 for narrower helper CITE; interval [0.07, 0.47]. This is a side effect of the mined negatives: the uniform lines' kind_nll on this slice is 0.14 at round 1, while ours is 0.92 on the discover half. It is worth roughly 0.03 of the score. Because p_cite is already calibrated, an adjust=false CITE rule would overshoot. A logit-adjusted focus on helper CITE (including common lemmas) is the safer option, or just watching it.\n\nLooked at and not submitted:\n- **BETA INST witness choice:** top1 is 16% and the feature baseline is close to the model, but uniform training does not move it over 9 rounds (rank about 1.6 throughout). It looks like ambiguous witnesses.\n- **INST in wide goals (k_from_end=0):** rank grows with candidate count, but the model is well ahead of the feature baseline there.\n- **NAMED CITE and rare non-synthetic CITE:** in-kind rank is still 4.4 to 6.2, but it is improving fast under the existing rare_cite and named_theorems rules (both effective). Lemmas cited 100 to 1000 times are not covered by rare_cite: helper rank 4.07 here, against 4.08 under the round-0 model, and the slice is small (about 40 discover decisions). It is a possible extension in stage B.\n- The v_is_fresh column is always false, so it cannot be used.",
+  "B": "I kept both base-plan rules (rare_cite_x2.5 and named_theorems_x3). Both were judged effective, and neither showed side effects big enough to justify weakening it. I added three focus rules. All three are logit-adjusted, so none of them pushes the model toward one move kind; p_cite is already calibrated under the mined negatives, so a push like that would likely overshoot.\n\n1. **old_inst_x3** (INST with k_from_end>=3, x3): the main weakness. The model now picks the right move kind there, but it still ranks the right formula and witness badly: rank 3.29, against about 1.8 at k=0. A simple feature baseline beats it on this slice. Plain training improves the slice slowly but steadily. This rule doubles the slice's share of the draws, from 6.3% to 13.1%.\n   - Prediction: rank improves by 0.12 or more against the k=0 INST control. Confidence 0.35.\n\n2. **helper_wide_cite_x2** (helper CITE with goal_width>=40, x2): aimed at the CITE under-prediction the mined negatives caused in wide helper goals. Kind_nll there is 0.92, against 0.14 for the uniform lines.\n   - Prediction: kind_nll improves by 0.1 or more against narrower helper CITE. Confidence 0.3.\n\n3. **mid_freq_cite_x2** (CITE of lemmas cited 101 to 2000 times, x2): extends the effective rare_cite rule to the next frequency band. For lemmas cited 101 to 1000 times, in-kind rank is 4.06, and uniform training keeps improving it over the whole schedule.\n   - I first wanted the 101 to 1000 band, but its prediction slice had too few held-back decisions for the check (95, 100 needed), so the band is widened to 2000.\n   - Prediction: rank improves by 0.15 or more against CITE of lemmas cited more than 2000 times. Confidence 0.25.\n\nPlanned draws by move kind: INST 42.9%, SPLIT 42.1%, CITE 15.0%, all within the limits. SPLIT loses some draws, but its share of the score is already tiny."
+ },
+ "focus_rules": {
+  "old_inst_x3": {
+   "type": "focus",
+   "weakness": "INST on older formulas (k_from_end>=3): which formula/witness",
+   "hypothesis": "The kind choice on old-formula INST is now fixed by the mined negatives (kind_nll 0.47/0.93 vs uniform ~4.4), but the in-kind rank (which old formula / which witness) is 3.29 vs ~1.8 at k=0, and a simple feature baseline beats the model there. Uniform training improves it steadily but slowly (3.54 -> 2.93 over 9 rounds), so it is trainable but under-drawn (~15% of INST). Drawing these 3x, logit-adjusted so the old-vs-new formula prior and the INST-vs-CITE prior stay natural, should speed the in-kind learning.",
+   "condition": {
+    "origin": null,
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 3.0,
+   "prediction": {
+    "slice_sql": "kind = 'INST' and coalesce(k_from_end >= 3, false)",
+    "compare_sql": "kind='INST' and k_from_end=0",
+    "metric": "rank",
+    "at_least": 0.12
+   },
+   "adjust": true,
+   "confidence": 0.35,
+   "matched_share_before": 0.0628,
+   "plan_draws_by_kind": {
+    "INST": 0.441,
+    "SPLIT": 0.4329,
+    "CITE": 0.1261
+   },
+   "matched_share_after": 0.1314
+  },
+  "helper_wide_cite_x2": {
+   "type": "focus",
+   "weakness": "Helper CITE in wider goals (goal_width>=40): CITE kind under-predicted",
+   "hypothesis": "Mined negatives push down the scores of the lemmas the model likes most; in wide helper goals (mostly common lemmas like eq_symm, TUPLE_CONG_2) this over-suppressed CITE (kind_nll 0.92 vs uniform 0.14). These decisions are rare in the draws; drawing them 2x (logit-adjusted, so CITE is not pushed above its natural share, which is already calibrated overall) gives more positive gradient for the right lemma in wide goals, restoring CITE mass where it belongs without a global kind shift.",
+   "condition": {
+    "origin": [
+     "ARGS",
+     "BETA",
+     "CLASS",
+     "DEF_AGREE",
+     "DEF_AXIOM",
+     "DEF_CLASS",
+     "DEF_FUNC",
+     "DEF_LIFT",
+     "DEF_TOTAL",
+     "DEF_UNFOLD",
+     "DEF_UNIQ",
+     "EX",
+     "FUNC",
+     "MEET",
+     "SUBST",
+     "UNIQ"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     40.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('ARGS', 'BETA', 'CLASS', 'DEF_AGREE', 'DEF_AXIOM', 'DEF_CLASS', 'DEF_FUNC', 'DEF_LIFT', 'DEF_TOTAL', 'DEF_UNFOLD', 'DEF_UNIQ', 'EX', 'FUNC', 'MEET', 'SUBST', 'UNIQ') and kind = 'CITE' and coalesce(goal_width >= 40, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and origin<>'NAMED' and goal_width>=40",
+    "compare_sql": "kind='CITE' and origin<>'NAMED' and goal_width<40",
+    "metric": "kind_nll",
+    "at_least": 0.1
+   },
+   "adjust": true,
+   "confidence": 0.3,
+   "matched_share_before": 0.0265,
+   "plan_draws_by_kind": {
+    "INST": 0.4332,
+    "SPLIT": 0.4248,
+    "CITE": 0.142
+   },
+   "matched_share_after": 0.043
+  },
+  "mid_freq_cite_x2": {
+   "type": "focus",
+   "weakness": null,
+   "hypothesis": "Lemmas cited 101-2000 times fall between rare_cite (<=100) and the very common lemmas the model already knows: for 101-1000 the in-kind rank is 4.06 (median rank 48), and plain training keeps improving it over the whole schedule (uniform 5.85 -> 3.88), so it is trainable. Drawing them 2x (logit-adjusted) extends what made rare_cite effective to the next frequency band.",
+   "condition": {
+    "origin": null,
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     101.0,
+     2000.0
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'CITE' and coalesce(lemma_cites_all >= 101, false) and coalesce(lemma_cites_all <= 2000, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and lemma_cites_all>100 and lemma_cites_all<=2000",
+    "compare_sql": "kind='CITE' and lemma_cites_all>2000",
+    "metric": "rank",
+    "at_least": 0.15
+   },
+   "adjust": true,
+   "confidence": 0.25,
+   "matched_share_before": 0.014,
+   "plan_draws_by_kind": {
+    "INST": 0.429,
+    "SPLIT": 0.4206,
+    "CITE": 0.1503
+   },
+   "matched_share_after": 0.0234
+  }
+ },
+ "theorem_rules": {}
+}

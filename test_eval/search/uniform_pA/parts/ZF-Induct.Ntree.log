@@ -1,0 +1,3 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/uniform_pA/searched.tsv (eval)
+AIFOL_SPLIT: 23 test claims in ZF-Induct.Ntree
+ZF-Induct.Ntree: 0 of 23 claims proved and checked (0 proved) at 1000 expansions, policy uniform, prior 2,1,2 (budget 20000, dedup: 3.3 s, {'formulas': 125191, 'stale': 21}); 0 restate a lemma, not searched; 52.1 s; 3003 batches, 23026 goals ranked, 30.6 s ranking, 12.1 s in the runtime

@@ -1,0 +1,15 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.OrdQuant,SUBST_3ca33c2b0330ee2d_1,0,0,budget,1000,1263,36.866,0,18037
+ZF.OrdQuant,BETA_0f081aa2b438eb47_2_N,0,0,budget,1000,1133,36.770,0,18039
+ZF.OrdQuant,SUBST_efb87f9563e025d3_2,0,0,budget,1000,1053,36.867,0,18040
+ZF.OrdQuant,BETA_0f081aa2b438eb47_2,0,0,budget,1000,1137,36.772,0,18041
+ZF.OrdQuant,BETA_08d4835d8cc786d2_1,0,0,budget,1000,1234,36.834,0,18393
+ZF.OrdQuant,BETA_c345bc7354e56d1b_0,0,0,budget,1000,1164,36.868,0,18394
+ZF.OrdQuant,BETA_1c9ab286a1000980_2,0,0,budget,1000,1204,36.895,0,18395
+ZF.OrdQuant,OrdQuant.rall_simps1.4,0,0,budget,1000,1252,36.772,0,18402
+ZF.OrdQuant,BETA_dde29c0e62b7a3d8_2,0,0,budget,1000,1270,36.869,0,18510
+ZF.OrdQuant,BETA_69cbd84c18eaa51e_1,0,0,budget,1000,1291,36.896,0,18511
+ZF.OrdQuant,BETA_dccc3bef728a930a_0,0,0,budget,1000,1306,36.897,0,18512
+ZF.OrdQuant,BETA_574a4c332cff5e0f_1,0,0,budget,1000,1305,36.898,0,18513
+ZF.OrdQuant,BETA_28b5f5930e2ea794_1,0,0,budget,1000,1313,36.899,0,18514
+ZF.OrdQuant,OrdQuant.rex_setclass_is_bex,0,0,budget,1000,1305,36.900,0,18515

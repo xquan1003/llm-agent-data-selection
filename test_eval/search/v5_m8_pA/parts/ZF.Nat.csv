@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Nat,UNIQ_007b73b43a44fc8d,0,0,budget,1000,1176,31.962,0,17478
+ZF.Nat,EX_007b73b43a44fc8d,0,0,budget,1000,1053,32.109,0,17479
+ZF.Nat,Nat.Lt_EX,0,0,budget,1000,1033,32.077,0,17480
+ZF.Nat,Nat.Ord_nat,0,0,budget,1000,1098,31.758,0,17664

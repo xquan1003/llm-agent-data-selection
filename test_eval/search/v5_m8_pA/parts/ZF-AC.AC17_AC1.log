@@ -1,0 +1,20 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/v5_m8_pA/searched.tsv (eval)
+AIFOL_SPLIT: 115 test claims in ZF-AC.AC17_AC1
+policy <local test dir>/ckpt/v5_m8.pt: 31813 lemmas embedded in 3.0 s
+  BETA_be8c39ddf1aa7456_0                            proved 62 expansions, 70 goals, 6.97 s, 9 decisions
+  BETA_75981c825ba14a4b_0                            proved 300 expansions, 338 goals, 18.60 s, 3 decisions
+  BETA_9a44faeef508ad05_0                            proved 0 expansions, 0 goals, 3.57 s, 0 decisions
+  MEET_4e288cfefad9a40c_7_K                          proved 724 expansions, 794 goals, 38.02 s, 21 decisions
+  MEET_de8752b6e47376f2_8_K                          proved 664 expansions, 745 goals, 31.67 s, 21 decisions
+  BETA_7958b00db960b2a4_2                            proved 0 expansions, 0 goals, 0.01 s, 0 decisions
+  MEET_6fd0483af2b0287c_1_K                          proved 530 expansions, 597 goals, 26.00 s, 15 decisions
+  MEET_29a15167aa7885f0_8_K                          proved 539 expansions, 594 goals, 26.41 s, 19 decisions
+  BETA_f9cb5bb51a74c55c_0                            proved 57 expansions, 63 goals, 3.58 s, 9 decisions
+  BETA_b5b64691134a084c_0                            proved 63 expansions, 70 goals, 3.93 s, 3 decisions
+  BETA_5b545e9c431537c1_0                            proved 46 expansions, 51 goals, 2.99 s, 3 decisions
+  BETA_275f283fa4fa93fc_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_71d4fc065962220c_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_0570d7d737683e72_0                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  BETA_2177fd411c4683bb_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  BETA_190b817add1048a8_1                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+ZF-AC.AC17_AC1: 16 of 115 claims proved and checked (16 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform, prior 2,1,2 (budget 20000, dedup: 17.1 s, {'formulas': 694234, 'stale': 3449}); 0 restate a lemma, not searched; 360.2 s; 6987 batches, 112622 goals ranked, 344.3 s ranking, 2.6 s in the runtime

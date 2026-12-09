@@ -1,0 +1,110 @@
+{
+ "totals": {
+  "v4b_m8": {
+   "all": {
+    "score": 1.5468,
+    "top1": 0.5961,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 3.4452,
+    "top1": 0.4535,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 5.1596,
+    "top1": 0.2416,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 2.7151,
+    "top1": 0.2276,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0898,
+    "top1": 0.9839,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 8.4525,
+    "top1": 0.0429,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.5446,
+    "top1": 0.0983,
+    "decisions": 1536
+   }
+  },
+  "v5_m8": {
+   "all": {
+    "score": 1.1932,
+    "top1": 0.6244,
+    "decisions": 10397
+   },
+   "named": {
+    "score": 2.7557,
+    "top1": 0.4837,
+    "decisions": 3506
+   },
+   "CITE": {
+    "score": 3.1302,
+    "top1": 0.3903,
+    "decisions": 1130
+   },
+   "INST": {
+    "score": 2.3062,
+    "top1": 0.2504,
+    "decisions": 4222
+   },
+   "SPLIT": {
+    "score": 0.0422,
+    "top1": 0.9899,
+    "decisions": 5045
+   },
+   "named CITE": {
+    "score": 5.4248,
+    "top1": 0.1903,
+    "decisions": 536
+   },
+   "named INST": {
+    "score": 4.1269,
+    "top1": 0.112,
+    "decisions": 1536
+   }
+  }
+ },
+ "pairs": {
+  "v5_m8 - v4b_m8 (all)": {
+   "d_score": -0.3536,
+   "ci_score": [
+    -0.398,
+    -0.3152
+   ],
+   "d_top1": 0.0283,
+   "ci_top1": [
+    0.0232,
+    0.0338
+   ],
+   "groups": 273,
+   "theorems": 2593,
+   "decisions": 10397
+  },
+  "v5_m8 - v4b_m8 (named)": {
+   "d_score": -0.6894,
+   "ci_score": [
+    -0.7855,
+    -0.5933
+   ],
+   "d_top1": 0.0302,
+   "ci_top1": [
+    0.0219,
+    0.039
+   ],
+   "groups": 269,
+   "theorems": 296,
+   "decisions": 3506
+  }
+ }
+}

@@ -1,0 +1,17 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/v5_m8_pA2/searched.tsv (eval)
+AIFOL_SPLIT: 161 test claims in ZF-Induct.Multiset.5
+policy <local test dir>/ckpt/v5_m8.pt: 84218 lemmas embedded in 10.2 s
+  BETA_73ddc915370fcea1_0                            proved 180 expansions, 190 goals, 16.24 s, 3 decisions
+  BETA_5cef935d24b97777_0                            proved 2 expansions, 2 goals, 0.16 s, 1 decisions
+  BETA_9b38c8fcc07de3cd_0                            proved 41 expansions, 51 goals, 3.62 s, 2 decisions
+  BETA_d7be674b48a21e96_0                            proved 18 expansions, 19 goals, 1.22 s, 2 decisions
+  MEET_59dd93a9946c312b_0_K_N                        proved 297 expansions, 303 goals, 27.34 s, 6 decisions
+  MEET_e7ef58903fc2d592_2_K_N                        proved 1 expansions, 1 goals, 0.10 s, 1 decisions
+  BETA_85869555d7272710_2                            proved 2 expansions, 2 goals, 0.24 s, 1 decisions
+  BETA_5becade985d324ef_0                            proved 1 expansions, 1 goals, 0.12 s, 1 decisions
+  BETA_e7fd0269850e7dd2_3                            proved 1 expansions, 1 goals, 0.08 s, 1 decisions
+  BETA_ea7493e3c52e94d5_0                            proved 1 expansions, 1 goals, 0.16 s, 1 decisions
+  BETA_0edc88811a72c70b_0                            proved 1 expansions, 1 goals, 0.08 s, 1 decisions
+  BETA_412dde6b7045c06e_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_bdd542274b9a5837_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+ZF-Induct.Multiset.5: 13 of 161 claims proved and checked (13 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform, prior 1,0.5,1 (budget 20000, dedup: 24.7 s, {'formulas': 1012510, 'stale': 1886, 'over_budget': 12}); 0 restate a lemma, not searched; 861.0 s; 9967 batches, 163734 goals ranked, 799.9 s ranking, 4.3 s in the runtime

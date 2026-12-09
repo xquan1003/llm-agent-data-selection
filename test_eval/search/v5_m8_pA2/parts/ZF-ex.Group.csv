@@ -1,0 +1,3 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-ex.Group,Group.carrier_eq,0,0,budget,1000,1137,32.572,0,55842
+ZF-ex.Group,Group.group.inv,0,0,budget,1000,1189,33.071,0,56041

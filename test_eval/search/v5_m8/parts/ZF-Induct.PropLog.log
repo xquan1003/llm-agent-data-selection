@@ -1,0 +1,9 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 108 test claims in ZF-Induct.PropLog
+policy <local test dir>/ckpt/v5_m8.pt: 39950 lemmas embedded in 3.2 s
+  BETA_6648c098f6250c60_0                            proved 26 expansions, 30 goals, 1.10 s, 2 decisions
+  BETA_e0fe09588ab923b4_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_25f2462ea6749353_0                            proved 1 expansions, 1 goals, 0.09 s, 1 decisions
+  SUBST_3363165860c3c720_2                           proved 919 expansions, 1048 goals, 52.72 s, 21 decisions
+  BETA_ca1a90481fe75033_0                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+ZF-Induct.PropLog: 5 of 105 claims proved and checked (5 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 3 restate a lemma, not searched; 361.8 s; 7005 batches, 107005 goals ranked, 340.4 s ranking, 2.6 s in the runtime

@@ -1,0 +1,15 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Multiset.6,MEET_597902cc4d13a5db_0_K_N,0,0,budget,1000,1007,101.481,0,84596
+ZF-Induct.Multiset.6,BETA_1eb55a9972ad96c1_1,0,0,budget,1000,1344,101.413,0,84600
+ZF-Induct.Multiset.6,BETA_b3dc4a530cc8b407_0,0,0,budget,1000,1247,101.484,0,84602
+ZF-Induct.Multiset.6,MEET_e288264259d1511f_1_K,0,0,budget,1000,1179,101.095,0,84603
+ZF-Induct.Multiset.6,BETA_4f90c9211bc8bbdd_1,1,1,,1,1,13.842,1,84604
+ZF-Induct.Multiset.6,BETA_9103eb1c3ad8adb9_5_N,0,0,budget,1000,1258,101.486,0,84605
+ZF-Induct.Multiset.6,MEET_27944583b2e19bf5_1_K_N,0,0,budget,1000,1136,101.488,0,84606
+ZF-Induct.Multiset.6,SUBST_fcd8cf32342ed92a_5,0,0,budget,1000,1123,100.420,0,84607
+ZF-Induct.Multiset.6,BETA_c8ee080745adb160_5,0,0,budget,1000,1264,99.824,0,84608
+ZF-Induct.Multiset.6,MEET_3b75c1d383d79312_4_K_N,0,0,budget,1000,1128,101.489,0,84609
+ZF-Induct.Multiset.6,MEET_2f90a4b34b40cb15_3_K_N,0,0,budget,1000,1095,101.491,0,84610
+ZF-Induct.Multiset.6,MEET_5eb1645453093507_1_K_N,0,0,budget,1000,1140,101.492,0,84611
+ZF-Induct.Multiset.6,MEET_f30129a13596c390_C_K_N,0,0,budget,1000,1013,101.493,0,84615
+ZF-Induct.Multiset.6,Multiset.munion_eq_conv_exist,0,0,budget,1000,1129,101.018,0,84616

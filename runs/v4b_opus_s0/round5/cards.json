@@ -1,0 +1,172 @@
+{
+ "weaknesses": {
+  "CITE of a rarely cited lemma (cites_all < 100): in-kind rank far behind common lemmas, still improving under training": {
+   "name": "CITE of a rarely cited lemma (cites_all < 100): in-kind rank far behind common lemmas, still improving under training",
+   "where_sql": "kind = 'CITE' and lemma_cites_all < 100",
+   "compare_sql": "kind = 'CITE' and lemma_cites_all >= 100",
+   "metric": "rank",
+   "explanation": "263 discover decisions (mostly NAMED and BETA CITE, the two CITE cells carrying 0.32 of the score). Mean ln(1+rank_in_kind) is 4.5 (median rank 81) against about 1.0-2.0 for lemmas cited 100+ times; nll 8.7. Unlike most INST slices this one keeps moving under plain training (uniform rank 6.66 -> 4.37 over rounds 0-8; this line 6.61 -> 4.50 by round 5), so more in-kind examples of rare lemmas should pay. Any rule must be logit-adjusted and modest, given the CITE kind-leak seen in v4.",
+   "confirm": {
+    "slice": {
+     "decisions": 344,
+     "groups": 127,
+     "value": 4.677308336425499
+    },
+    "rest": {
+     "decisions": 453,
+     "groups": 115,
+     "value": 1.8137534586076443
+    },
+    "gap": 2.8635548778178546,
+    "gap_ci95": [
+     2.4561863994957416,
+     3.261613156234192
+    ]
+   },
+   "confirm_rank": {
+    "slice": 4.677308336425499,
+    "comparison": 1.8137534586076443
+   }
+  },
+  "NAMED INST on an old formula (k_from_end >= 3): mass goes to CITE, and plain training makes it worse": {
+   "name": "NAMED INST on an old formula (k_from_end >= 3): mass goes to CITE, and plain training makes it worse",
+   "where_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end >= 3",
+   "compare_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end <= 2",
+   "metric": "kind_nll",
+   "explanation": "123 discover decisions (79 theorems), nll 11.3, score part ~0.10. kind_nll 4.26 against 0.37 for NAMED INST on recent formulas; in 98 of 123 the model's top kind is CITE (mean p_cite 0.82). Under uniform training this slice's kind_nll rises from 2.59 (round 0) to 4.95 (round 8) as CITE in NAMED goals is learned, and this line's nll went 7.7 (r2) -> 11.3 (r5) after the NAMED/BETA CITE kind-fix rule. The all-origin old-INST rule (x2) is too diluted for NAMED; a NAMED-specific adjust=false rule on this slice (and keeping the NAMED CITE kind-fix weak) is the lever.",
+   "confirm": {
+    "slice": {
+     "decisions": 122,
+     "groups": 80,
+     "value": 3.4218348252726503
+    },
+    "rest": {
+     "decisions": 749,
+     "groups": 154,
+     "value": 0.26249140245384456
+    },
+    "gap": 3.1593434228188055,
+    "gap_ci95": [
+     2.289776148105404,
+     4.067658209138902
+    ]
+   },
+   "confirm_rank": {
+    "slice": 4.771946730314897,
+    "comparison": 2.1797921163375973
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "rare_lemma_cite_inkind": {
+   "s_per_step": 1.6699576400016667,
+   "gpu_peak_gb": 7.07,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 86,
+   "ok": true,
+   "why": null
+  },
+  "named_inst_old_kindfix": {
+   "s_per_step": 1.6877666599990335,
+   "gpu_peak_gb": 5.21,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 82,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 5. This line is well ahead of the uniform lines: score 1.70 against 1.88–1.98 on the confirm half, and 1.60 against 1.78–1.87 on the selection set. I submitted two weaknesses and both were accepted on the confirm half.\n\n1. **CITE of a rarely cited lemma** (kind='CITE' and lemma_cites_all < 100), metric rank. The slice ranks 4.68 against 1.81 for lemmas cited 100+ times (gap +2.86, interval [2.46, 3.26], 344 decisions). It carries most of the NAMED and BETA CITE score (about 0.32 together). Unlike most slices, plain training keeps improving it (uniform rank 6.66 → 4.37 over rounds 0–8; this line 4.50 now). So more in-kind examples should pay. Any rule here should be logit-adjusted (adjust=true) and modest, because v4 showed that extra CITE draws pull probability away from INST.\n2. **NAMED INST on an old formula** (k_from_end >= 3), metric kind_nll. The slice scores 3.42 against 0.26 for NAMED INST on recent formulas (gap +3.16, interval [2.29, 4.07]). The model's top kind is CITE in 98 of 123 cases. Under uniform training this slice's kind_nll gets worse (2.6 → 4.9 by round 8), and this line's nll on it rose from 7.7 (round 2) to 11.3 (round 5). The suggested lever is an adjust=false rule specific to NAMED, plus keeping named_beta_cite_kindfix weak. The all-origin old-INST rule at x2 is too spread out to fix NAMED.\n\nOther findings:\n- **INST on old formulas overall:** this is still the largest kind-choice loss (score parts: MEET 0.16, NAMED 0.10, CLASS 0.07, BETA 0.06). The model picks CITE in about half of these decisions. The MEET part is already covered by the existing rules, which this round were unclear and lost about 1 kind_nll against uniform. Stage B should watch whether they are worth their side effects.\n- **Ruled out as targets:**\n  - MEET INST on recent formulas (score part 0.27, the biggest cell): flat under uniform training at rank ~1.17 and top1 ~0.39. The examples show real ambiguity between several reasonable witnesses.\n  - NAMED INST on recent formulas, in-kind: flat, and an earlier rule on wide goals found nothing.\n  - SPLIT: negligible score.\n- **BETA INST on recent formulas** has no distinct weakness beyond the existing trial rule, which is unclear.",
+  "B": "Next round's plan has six focus rules and no theorem rules. Planned draws: INST 46.2%, SPLIT 43.8%, CITE 10.1%.\n\n**Dropped from the base plan (2):**\n- **beta_inst_recent_inkind:** two checks in a row found nothing (top1 vs uniform +0.002, then -0.013). BETA INST top1 is already level with uniform (18.1% vs 17.3%).\n- **named_beta_cite_kindfix:** this round's check found nothing (+0.022 kind_nll [-0.74, +0.78]). Its adjust=false push toward CITE is what the confirmed weakness card blames for NAMED INST on old formulas getting worse (nll 7.7 → 11.3 since round 2; the model's top kind is CITE in 98 of 123 cases). NAMED CITE kind_nll on the confirm half (0.448) is already at the best end of the uniform range (0.457-1.065). Its in-kind benefit should carry on through the new rare-lemma rule.\n\n**Kept from the base plan (4):**\n- inst_old_formula_kindfix x2\n- helper_inst_old_formula_kindfix_boost x1.414\n- named_inst_recent_kindfix x2 (check +0.48 [-0.04, +1.00], looks promising)\n- meet_inst_old_kindfix_keep x1.5\n\nTogether these rules are behind our biggest lead: MEET INST scores 0.429 against 0.522 for uniform, with kind_nll 0.69 against 0.98-1.29.\n\n**New (2):**\n1. **rare_lemma_cite_inkind:** CITE with lemma_cites_all ≤ 99, x2, logit-adjusted. Plain training keeps improving this slice (uniform rank 6.66 → 4.37), so it is short of examples, not stuck. It moves CITE draws from about 9% to 10.1%, well below the 28% that caused v4's leak into INST. Prediction: in-kind rank beats uniform by at least 0.15. Confidence 0.4.\n2. **named_inst_old_kindfix:** NAMED INST with k_from_end ≥ 3, x2.5, adjust=false (x5 counting the all-origin rule). It targets the confirmed weakness: kind_nll 3.42 against 0.26 for NAMED INST on recent formulas, and plain training makes it worse. Together with dropping the CITE push rule, it should move probability back to INST. Prediction: kind_nll beats uniform by at least 0.5. Confidence 0.35.\n\n**Risk to watch:** dropping the CITE push rule could let NAMED and BETA CITE kind_nll drift back toward the uniform range. That costs little score, since most of the CITE gain is in choosing the lemma, not the move kind."
+ },
+ "focus_rules": {
+  "rare_lemma_cite_inkind": {
+   "type": "focus",
+   "weakness": "CITE of a rarely cited lemma (cites_all < 100): in-kind rank far behind common lemmas, still improving under training",
+   "hypothesis": "Rarely cited lemmas (cites_all < 100) rank 4.68 in-kind against 1.81 for common lemmas. Unlike the INST slices, this one keeps improving under plain training: uniform 6.66 -> 4.37 over rounds 0-8, and this line got ahead at 4.50 vs 4.86 thanks to extra NAMED/BETA CITE draws. So it is limited by examples: each rare lemma is seen only a few times. Doubling the draws on rare-lemma CITE moves, logit-adjusted so the kind prior stays natural, gives about twice the examples of these lemma embeddings. That should cut in-kind rank faster than uniform does. The mult is modest (CITE draws go from ~9% to ~10.6%, far below v4's 28%) to limit the kind leak into INST, and it replaces the adjust=false named_beta_cite_kindfix, which shifted the prior directly.",
+   "condition": {
+    "origin": null,
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     99.0
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'CITE' and coalesce(lemma_cites_all <= 99, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind = 'CITE' and coalesce(lemma_cites_all <= 99, false)",
+    "metric": "rank",
+    "at_least": 0.15
+   },
+   "adjust": true,
+   "confidence": 0.4,
+   "matched_share_before": 0.0254,
+   "plan_draws_by_kind": {
+    "INST": 0.4599,
+    "SPLIT": 0.4388,
+    "CITE": 0.1012
+   },
+   "matched_share_after": 0.0421
+  },
+  "named_inst_old_kindfix": {
+   "type": "focus",
+   "weakness": "NAMED INST on an old formula (k_from_end >= 3): mass goes to CITE, and plain training makes it worse",
+   "hypothesis": "In NAMED goals the model gives the kind to CITE when the proof instantiates an old formula: kind_nll 3.42 on the confirm half vs 0.26 for recent NAMED INST, and p_cite is 0.82. Plain training makes this worse (uniform kind_nll 2.6 -> 4.9 by round 8) as CITE in NAMED goals is learned. The all-origin rule at x2 gives this slice only ~0.7% of draws, which is too diluted. An adjust=false x2.5 on top (x5 in total, ~1.8% of draws) teaches that in NAMED goals an old existential is often the right move. Together with dropping the adjust=false NAMED/BETA CITE prior rule, it should pull kind mass back to INST on this slice. The sister rule on recent NAMED INST got +0.48 kind_nll in its first round.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 2.5,
+   "prediction": {
+    "slice_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+    "metric": "kind_nll",
+    "at_least": 0.5
+   },
+   "adjust": false,
+   "confidence": 0.35,
+   "matched_share_before": 0.0045,
+   "plan_draws_by_kind": {
+    "INST": 0.4616,
+    "SPLIT": 0.4377,
+    "CITE": 0.1007
+   },
+   "matched_share_after": 0.0078
+  }
+ },
+ "theorem_rules": {}
+}

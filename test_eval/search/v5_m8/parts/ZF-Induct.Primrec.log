@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 64 test claims in ZF-Induct.Primrec
+policy <local test dir>/ckpt/v5_m8.pt: 91088 lemmas embedded in 12.4 s
+ZF-Induct.Primrec: 0 of 62 claims proved and checked (0 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 2 restate a lemma, not searched; 432.1 s; 4004 batches, 69378 goals ranked, 349.2 s ranking, 1.7 s in the runtime

@@ -1,0 +1,3 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/uniform_pA/searched.tsv (eval)
+AIFOL_SPLIT: 168 test claims in ZF-AC.WO6_WO1
+ZF-AC.WO6_WO1: 0 of 159 claims proved and checked (0 proved) at 1000 expansions, policy uniform, prior 2,1,2 (budget 20000, dedup: 22.6 s, {'formulas': 753383, 'over_budget': 522, 'stale': 94}); 9 restate a lemma, not searched; 502.6 s; 20020 batches, 159298 goals ranked, 320.2 s ranking, 156.1 s in the runtime

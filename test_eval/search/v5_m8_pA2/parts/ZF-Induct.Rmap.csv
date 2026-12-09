@@ -1,0 +1,12 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Rmap,MEET_42b8787a495969dc_1_K,0,0,budget,1000,1107,85.502,0,87516
+ZF-Induct.Rmap,MEET_6e25b174c57c4975_1_K,0,0,budget,1000,1107,84.050,0,87517
+ZF-Induct.Rmap,MEET_0d7d6e28670cd8da_4_K_N,0,0,budget,1000,1001,85.504,0,87518
+ZF-Induct.Rmap,ARGS_08f4861da30dbbc9,0,0,budget,1000,1026,85.505,0,87519
+ZF-Induct.Rmap,MEET_0d7d6e28670cd8da_4_K,0,0,budget,1000,1115,84.687,0,87520
+ZF-Induct.Rmap,BETA_a5aa134a42f08e8f_2,0,0,budget,1000,1027,85.506,0,87521
+ZF-Induct.Rmap,CLASS_08f4861da30dbbc9,0,0,budget,1000,1006,85.507,0,87522
+ZF-Induct.Rmap,MEET_6ba1d687a321ecc0_0_K_N,0,0,budget,1000,1095,84.866,0,87523
+ZF-Induct.Rmap,MEET_6ba1d687a321ecc0_0_K,0,0,budget,1000,1001,85.507,0,87524
+ZF-Induct.Rmap,MEET_19d17cf9408bec9a_C_K_N,0,0,budget,1000,1175,85.508,0,87525
+ZF-Induct.Rmap,Rmap.rmap_Nil,0,0,budget,1000,1130,84.868,0,87526

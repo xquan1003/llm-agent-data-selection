@@ -1,0 +1,16 @@
+uniform_pA is partial: the search was stopped by the memory guard.
+Same counting as test_eval/compare_search.py, restricted to the 71 of 105 parts uniform_pA finished;
+origin taken from team:uniform (the part csvs have no origin column).
+claims in common: 1785
+ours:uniform_pA (partial) {'all': 53, 'searched': 1785, 'NAMED': '1 / 192', 'BETA': '47 / 435', 'MEET': '5 / 804'}
+ours:v5_m8 {'all': 112, 'searched': 1785, 'NAMED': '1 / 192', 'BETA': '97 / 435', 'MEET': '7 / 804'}
+ours:v5_m8_pA {'all': 145, 'searched': 1785, 'NAMED': '2 / 192', 'BETA': '103 / 435', 'MEET': '37 / 804'}
+ours:v5_m8_pA2 {'all': 125, 'searched': 1785, 'NAMED': '2 / 192', 'BETA': '100 / 435', 'MEET': '16 / 804'}
+team:uniform {'all': 53, 'searched': 1785, 'NAMED': '1 / 192', 'BETA': '47 / 435', 'MEET': '5 / 804'}
+team:u0_r8 {'all': 81, 'searched': 1785, 'NAMED': '1 / 192', 'BETA': '74 / 435', 'MEET': '5 / 804'}
+ours:uniform_pA (partial) vs ours:v5_m8: only A 0, only B 59, p = 0.0000
+ours:uniform_pA (partial) vs ours:v5_m8_pA: only A 0, only B 92, p = 0.0000
+ours:uniform_pA (partial) vs ours:v5_m8_pA2: only A 0, only B 72, p = 0.0000
+ours:uniform_pA (partial) vs team:uniform: only A 0, only B 0, p = 1.0000
+ours:uniform_pA (partial) vs team:u0_r8: only A 0, only B 28, p = 0.0000
+parts finished: FOL ZF ZF-AC.AC16_WO4 ZF-AC.AC16_WO4.2 ZF-AC.AC16_lemmas ZF-AC.AC17_AC1 ZF-AC.AC18_AC19 ZF-AC.AC_Equiv ZF-AC.DC ZF-AC.DC.2 ZF-AC.WO1_WO7 ZF-AC.WO2_AC16 ZF-AC.WO2_AC16.2 ZF-AC.WO6_WO1 ZF-Coind.Language ZF-Coind.Static ZF-Coind.Types ZF-IMP.Com ZF-IMP.Com.2 ZF-IMP.Com.3 ZF-Induct.Acc ZF-Induct.Binary_Trees ZF-Induct.Comb ZF-Induct.Datatypes ZF-Induct.Datatypes.2 ZF-Induct.Mutil ZF-Induct.Ntree ZF-Induct.PropLog ZF-Resid.Redex ZF-Resid.Redex.2 ZF-Resid.Reduction ZF-Resid.Residuals ZF-Resid.Substitution ZF-ex.Commutation ZF-ex.Group ZF-ex.Group.4 ZF-ex.Group.5 ZF-ex.Group.6 ZF-ex.Limit ZF-ex.Primes ZF-ex.Ramsey ZF-ex.Ring ZF.Arith ZF.ArithSimp ZF.Bool ZF.Cardinal ZF.CardinalArith ZF.Epsilon ZF.Finite ZF.Int ZF.Int.2 ZF.Int.4 ZF.Nat ZF.OrdQuant ZF.Order ZF.Order.2 ZF.OrderArith ZF.OrderArith.3 ZF.OrderType ZF.OrderType.2 ZF.Ordinal ZF.Perm ZF.QPair ZF.Univ ZF.WF ZF.ZF_Base ZF.equalities ZF.equalities.2 ZF.func ZF.pair ZF.upair

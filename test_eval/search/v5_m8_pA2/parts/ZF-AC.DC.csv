@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-AC.DC,MEET_e01080a6a7d757f2_2_K_N,0,0,budget,1000,1172,36.067,0,52813
+ZF-AC.DC,DC.cons_image_k,0,0,budget,1000,1302,35.918,0,52815
+ZF-AC.DC,MEET_a39e8957bc9a1cba_C_K_N,1,1,,21,23,7.606,1,53407
+ZF-AC.DC,DC.imp_DC0.allRR_def,1,1,,1,1,6.383,1,53408

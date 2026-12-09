@@ -1,0 +1,11 @@
+{
+ "s_per_step": 2.7620780700002796,
+ "gpu_peak_gb": 9.92,
+ "oom_skipped": 0,
+ "records": 3,
+ "steps": 30,
+ "seconds": 152,
+ "baseline_s_per_step": 1.429812721000053,
+ "ok": false,
+ "why": "2.76 s per step against 1.43 s in the last round (limit 1.5x)"
+}

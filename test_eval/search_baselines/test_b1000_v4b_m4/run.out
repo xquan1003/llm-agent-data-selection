@@ -1,0 +1,121 @@
+agent_split=test: 2625 claims in 105 parts; policy /home/xquan/ckpt/v4b_opus_s0_round4.pt, budget 1000
+  FOL: cached
+  ZF.ZF_Base: cached
+  ZF.upair: cached
+  ZF.Bool: cached
+  ZF.pair: cached
+  ZF.equalities: cached
+  ZF.equalities.2: cached
+  ZF.func: cached
+  ZF.Perm: cached
+  ZF.QPair: cached
+  ZF-ex.Commutation: cached
+  ZF.WF: cached
+  ZF-Induct.Acc: cached
+  ZF.Order: cached
+  ZF.Order.2: cached
+  ZF.Ordinal: cached
+  ZF.Nat: cached
+  ZF.OrdQuant: cached
+  ZF.Epsilon: cached
+  ZF.Finite: cached
+  ZF.OrderArith: cached
+  ZF.OrderArith.3: cached
+  ZF.OrderType: cached
+  ZF.OrderType.2: cached
+  ZF.Cardinal: cached
+  ZF-AC.AC_Equiv: cached
+  ZF-AC.AC18_AC19: cached
+  ZF-AC.AC17_AC1: cached
+  ZF.Univ: cached
+  ZF-Coind.Language: cached
+  ZF-Coind.Types: cached
+  ZF-Coind.Static: cached
+  ZF-IMP.Com: cached
+  ZF-IMP.Com.2: cached
+  ZF-IMP.Com.3: cached
+  ZF-Induct.Comb: cached
+  ZF-Induct.Datatypes: cached
+  ZF-Induct.Datatypes.2: cached
+  ZF-Induct.Ntree: cached
+  ZF-Induct.PropLog: cached
+  ZF-Resid.Redex: cached
+  ZF-Resid.Redex.2: cached
+  ZF.Arith: cached
+  ZF: cached
+  ZF-Induct.Binary_Trees: cached
+  ZF-Resid.Substitution: cached
+  ZF-Resid.Residuals: cached
+  ZF-Resid.Reduction: cached
+  ZF-ex.Ramsey: cached
+  ZF.ArithSimp: cached
+  ZF-ex.Primes: cached
+  ZF.CardinalArith: cached
+  ZF-AC.AC16_lemmas: cached
+  ZF-AC.AC16_WO4: cached
+  ZF-AC.AC16_WO4.2: cached
+  ZF-AC.DC: cached
+  ZF-AC.DC.2: cached
+  ZF-AC.WO2_AC16: cached
+  ZF-AC.WO2_AC16.2: cached
+  ZF-AC.WO6_WO1: cached
+  ZF-Induct.Mutil: cached
+  ZF-ex.Group: cached
+  ZF-ex.Group.4: cached
+  ZF-ex.Group.5: cached
+  ZF-ex.Group.6: cached
+  ZF-ex.Ring: cached
+  ZF.Int: cached
+  ZF.Int.2: cached
+  ZF.Int.4: cached
+  ZF-AC.WO1_WO7: cached
+  ZF-ex.Limit: cached
+  ZF-ex.Limit.2: cached
+  ZF-ex.Limit.3: cached
+  ZF.Bin: cached
+  ZF.Bin.2: cached
+  ZF-ex.NatSum: cached
+  ZF.IntDiv: cached
+  ZF.IntDiv.2: cached
+  ZF.IntDiv.3: cached
+  ZF.IntDiv.4: cached
+  ZF.IntDiv.5: cached
+  ZF.IntDiv.6: cached
+  ZF.IntDiv.7: cached
+  ZF-Induct.Multiset: cached
+  ZF-Induct.Multiset.2: cached
+  ZF-Induct.Multiset.5: cached
+  ZF-Induct.Multiset.6: cached
+  ZF.List: cached
+  ZF.List.2: exit 0, 97 claims, 1042 s
+  ZF.List.3: exit 0, 50 claims, 697 s
+  ZF.List.4: exit 0, 5 claims, 219 s
+  ZF-Induct.ListN: exit 0, 1 claims, 76 s
+  ZF-Induct.Primrec: exit 0, 64 claims, 734 s
+  ZF-Induct.Rmap: exit 0, 11 claims, 215 s
+  ZF-Induct.Tree_Forest: exit 0, 39 claims, 498 s
+  ZF.QUniv: exit 0, 5 claims, 68 s
+  ZF-Coind.Map: exit 0, 3 claims, 101 s
+  ZF-Coind.Values: exit 0, 3 claims, 108 s
+  ZF-Coind.Dynamic: exit 0, 1 claims, 73 s
+  ZF-Coind.ECR: exit 0, 2 claims, 135 s
+  ZF-ex.CoUnit: exit 0, 5 claims, 120 s
+  ZF-ex.LList: exit 0, 3 claims, 133 s
+  ZF.Cardinal_AC: exit 0, 5 claims, 137 s
+  ZF.InfDatatype: exit 0, 1 claims, 100 s
+  ZF-Induct.Brouwer: exit 0, 9 claims, 148 s
+policy /home/xquan/ckpt/v4b_opus_s0_round4.pt, budget 1000, split /home/xquan/cs224v-logic-board-game/mentor/fullcorpus/data/split.tsv.gz (agent_split = test)
+parts 105 of 105 done
+all test claims: 109 / 2539 proved and checked
+named theorems:  0 / 250
+  FOL: 0 / 1
+  ZF: 0 / 141
+  ZF-AC: 0 / 17
+  ZF-Coind: 0 / 9
+  ZF-IMP: 0 / 12
+  ZF-Induct: 0 / 33
+  ZF-Resid: 0 / 13
+  ZF-ex: 0 / 24
+note: searched 2539 of 2625 test claims (claims that restate a lemma are skipped by the runtime)
+exit 0, 38 min, policy /home/xquan/ckpt/v4b_opus_s0_round4.pt, budget 1000, jobs/parallel from args: --jobs 2
+peak used RAM (GB): 10 of 54

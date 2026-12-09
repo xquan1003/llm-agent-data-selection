@@ -1,0 +1,14 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Mutil,BETA_babba54fd4a1f026_2,0,0,budget,1000,1107,77.368,0,51440
+ZF-Induct.Mutil,MEET_fc151e34b1396d46_C_K,0,0,budget,1000,1132,77.796,0,51441
+ZF-Induct.Mutil,MEET_e3b9eee1d133b800_C_K,0,0,budget,1000,1190,77.798,0,51442
+ZF-Induct.Mutil,MEET_c0cd09d3bea36bc1_C_K,0,0,budget,1000,1300,77.799,0,51443
+ZF-Induct.Mutil,MEET_5f30395c5ec34c75_C_K,0,0,budget,1000,1074,77.800,0,51444
+ZF-Induct.Mutil,MEET_6ecbc9a34eb66afa_3_K_N,0,0,budget,1000,1013,77.801,0,51445
+ZF-Induct.Mutil,MEET_9402fdd31d3db48f_2_K_N,0,0,budget,1000,1054,77.801,0,51446
+ZF-Induct.Mutil,MEET_9fd75f0fd7789ece_0_K_N,0,0,budget,1000,1035,77.802,0,51447
+ZF-Induct.Mutil,MEET_9fd75f0fd7789ece_0_K,0,0,budget,1000,1034,77.802,0,51448
+ZF-Induct.Mutil,MEET_9402fdd31d3db48f_2_K,0,0,budget,1000,1056,77.803,0,51449
+ZF-Induct.Mutil,MEET_6ecbc9a34eb66afa_3_K,0,0,budget,1000,1046,77.488,0,51450
+ZF-Induct.Mutil,MEET_ff25f9151c0595dc_C_K_N,0,0,budget,1000,1159,77.803,0,51451
+ZF-Induct.Mutil,Mutil.mutil_not_tiling,0,0,budget,1000,1016,77.804,0,51452

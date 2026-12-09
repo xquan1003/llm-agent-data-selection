@@ -1,0 +1,13 @@
+policy <local test dir>/ckpt/v5_m8.pt, budget 1000, split ~/research/cs224v-logic-board-game/mentor/fullcorpus/data/split.tsv.gz (agent_split = test)
+parts 105 of 105 done
+all test claims: 184 / 2539 proved and checked
+named theorems:  2 / 250
+  FOL: 0 / 1
+  ZF: 1 / 141
+  ZF-AC: 1 / 17
+  ZF-Coind: 0 / 9
+  ZF-IMP: 0 / 12
+  ZF-Induct: 0 / 33
+  ZF-Resid: 0 / 13
+  ZF-ex: 0 / 24
+note: searched 2539 of 2625 test claims (claims that restate a lemma are skipped by the runtime)

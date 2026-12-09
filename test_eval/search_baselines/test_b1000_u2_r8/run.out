@@ -1,0 +1,121 @@
+agent_split=test: 2625 claims in 105 parts; policy /home/xquan/runs/w_uniform_s2/round8/model.pt, budget 1000
+  FOL: exit 0, 1 claims, 21 s
+  ZF.ZF_Base: exit 0, 29 claims, 51 s
+  ZF.upair: exit 0, 1 claims, 19 s
+  ZF.Bool: exit 0, 8 claims, 29 s
+  ZF.pair: exit 0, 5 claims, 32 s
+  ZF.equalities: exit 0, 82 claims, 190 s
+  ZF.equalities.2: exit 0, 9 claims, 38 s
+  ZF.func: exit 0, 70 claims, 190 s
+  ZF.Perm: exit 0, 105 claims, 280 s
+  ZF.QPair: exit 0, 24 claims, 92 s
+  ZF-ex.Commutation: exit 0, 21 claims, 86 s
+  ZF.WF: exit 0, 7 claims, 47 s
+  ZF-Induct.Acc: exit 0, 15 claims, 62 s
+  ZF.Order: exit 0, 11 claims, 63 s
+  ZF.Order.2: exit 0, 16 claims, 63 s
+  ZF.Ordinal: exit 0, 68 claims, 195 s
+  ZF.Nat: exit 0, 4 claims, 52 s
+  ZF.OrdQuant: exit 0, 15 claims, 58 s
+  ZF.Epsilon: exit 0, 26 claims, 87 s
+  ZF.Finite: exit 0, 2 claims, 45 s
+  ZF.OrderArith: exit 0, 2 claims, 42 s
+  ZF.OrderArith.3: exit 0, 20 claims, 108 s
+  ZF.OrderType: exit 0, 15 claims, 79 s
+  ZF.OrderType.2: exit 0, 72 claims, 303 s
+  ZF.Cardinal: exit 0, 58 claims, 287 s
+  ZF-AC.AC_Equiv: exit 0, 30 claims, 137 s
+  ZF-AC.AC18_AC19: exit 0, 4 claims, 59 s
+  ZF-AC.AC17_AC1: exit 0, 115 claims, 538 s
+  ZF.Univ: exit 0, 35 claims, 209 s
+  ZF-Coind.Language: exit 0, 1 claims, 19 s
+  ZF-Coind.Types: exit 0, 23 claims, 148 s
+  ZF-Coind.Static: exit 0, 2 claims, 21 s
+  ZF-IMP.Com: exit 0, 28 claims, 170 s
+  ZF-IMP.Com.2: exit 0, 8 claims, 78 s
+  ZF-IMP.Com.3: exit 0, 7 claims, 74 s
+  ZF-Induct.Comb: exit 0, 21 claims, 144 s
+  ZF-Induct.Datatypes: exit 0, 16 claims, 85 s
+  ZF-Induct.Datatypes.2: exit 0, 1 claims, 149 s
+  ZF-Induct.Ntree: exit 0, 23 claims, 134 s
+  ZF-Induct.PropLog: exit 0, 108 claims, 605 s
+  ZF-Resid.Redex: exit 0, 21 claims, 175 s
+  ZF-Resid.Redex.2: exit 0, 26 claims, 212 s
+  ZF.Arith: exit 0, 24 claims, 175 s
+  ZF: exit 0, 10 claims, 70 s
+  ZF-Induct.Binary_Trees: exit 0, 2 claims, 31 s
+  ZF-Resid.Substitution: exit 0, 5 claims, 84 s
+  ZF-Resid.Residuals: exit 0, 2 claims, 87 s
+  ZF-Resid.Reduction: exit 0, 6 claims, 74 s
+  ZF-ex.Ramsey: exit 0, 22 claims, 104 s
+  ZF.ArithSimp: exit 0, 39 claims, 273 s
+  ZF-ex.Primes: exit 0, 16 claims, 138 s
+  ZF.CardinalArith: exit 0, 101 claims, 591 s
+  ZF-AC.AC16_lemmas: exit 0, 4 claims, 105 s
+  ZF-AC.AC16_WO4: exit 0, 13 claims, 152 s
+  ZF-AC.AC16_WO4.2: exit 0, 1 claims, 89 s
+  ZF-AC.DC: exit 0, 4 claims, 126 s
+  ZF-AC.DC.2: exit 0, 62 claims, 482 s
+  ZF-AC.WO2_AC16: exit 0, 62 claims, 482 s
+  ZF-AC.WO2_AC16.2: exit 0, 37 claims, 354 s
+  ZF-AC.WO6_WO1: exit 0, 168 claims, 1086 s
+  ZF-Induct.Mutil: exit 0, 14 claims, 158 s
+  ZF-ex.Group: exit 0, 2 claims, 87 s
+  ZF-ex.Group.4: exit 0, 9 claims, 141 s
+  ZF-ex.Group.5: exit 0, 1 claims, 96 s
+  ZF-ex.Group.6: exit 0, 1 claims, 97 s
+  ZF-ex.Ring: exit 0, 16 claims, 173 s
+  ZF.Int: exit 0, 4 claims, 103 s
+  ZF.Int.2: exit 0, 10 claims, 126 s
+  ZF.Int.4: exit 0, 6 claims, 87 s
+  ZF-AC.WO1_WO7: exit 0, 15 claims, 109 s
+  ZF-ex.Limit: exit 0, 38 claims, 339 s
+  ZF-ex.Limit.2: exit 0, 25 claims, 291 s
+  ZF-ex.Limit.3: exit 0, 10 claims, 181 s
+  ZF.Bin: exit 0, 24 claims, 218 s
+  ZF.Bin.2: exit 0, 3 claims, 83 s
+  ZF-ex.NatSum: exit 0, 37 claims, 392 s
+  ZF.IntDiv: exit 0, 18 claims, 288 s
+  ZF.IntDiv.2: exit 0, 23 claims, 253 s
+  ZF.IntDiv.3: exit 0, 1 claims, 112 s
+  ZF.IntDiv.4: exit 0, 18 claims, 243 s
+  ZF.IntDiv.5: exit 0, 39 claims, 369 s
+  ZF.IntDiv.6: exit 0, 9 claims, 181 s
+  ZF.IntDiv.7: exit 0, 5 claims, 116 s
+  ZF-Induct.Multiset: exit 0, 3 claims, 116 s
+  ZF-Induct.Multiset.2: exit 0, 1 claims, 93 s
+  ZF-Induct.Multiset.5: exit 0, 161 claims, 1581 s
+  ZF-Induct.Multiset.6: exit 0, 14 claims, 248 s
+  ZF.List: exit 0, 81 claims, 890 s
+  ZF.List.2: exit 0, 97 claims, 1045 s
+  ZF.List.3: exit 0, 50 claims, 636 s
+  ZF.List.4: exit 0, 5 claims, 143 s
+  ZF-Induct.ListN: exit 0, 1 claims, 81 s
+  ZF-Induct.Primrec: exit 0, 64 claims, 733 s
+  ZF-Induct.Rmap: exit 0, 11 claims, 226 s
+  ZF-Induct.Tree_Forest: exit 0, 39 claims, 505 s
+  ZF.QUniv: exit 0, 5 claims, 75 s
+  ZF-Coind.Map: exit 0, 3 claims, 108 s
+  ZF-Coind.Values: exit 0, 3 claims, 116 s
+  ZF-Coind.Dynamic: exit 0, 1 claims, 84 s
+  ZF-Coind.ECR: exit 0, 2 claims, 146 s
+  ZF-ex.CoUnit: exit 0, 5 claims, 122 s
+  ZF-ex.LList: exit 0, 3 claims, 141 s
+  ZF.Cardinal_AC: exit 0, 5 claims, 145 s
+  ZF.InfDatatype: exit 0, 1 claims, 113 s
+  ZF-Induct.Brouwer: exit 0, 9 claims, 156 s
+policy /home/xquan/runs/w_uniform_s2/round8/model.pt, budget 1000, split /home/xquan/cs224v-logic-board-game/mentor/fullcorpus/data/split.tsv.gz (agent_split = test)
+parts 105 of 105 done
+all test claims: 126 / 2539 proved and checked
+named theorems:  1 / 250
+  FOL: 0 / 1
+  ZF: 0 / 141
+  ZF-AC: 1 / 17
+  ZF-Coind: 0 / 9
+  ZF-IMP: 0 / 12
+  ZF-Induct: 0 / 33
+  ZF-Resid: 0 / 13
+  ZF-ex: 0 / 24
+note: searched 2539 of 2625 test claims (claims that restate a lemma are skipped by the runtime)
+exit 0, 181 min, policy /home/xquan/runs/w_uniform_s2/round8/model.pt, budget 1000, jobs/parallel from args: --jobs 2
+peak used RAM (GB): 10 of 54

@@ -1,0 +1,6 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Cardinal_AC,MEET_950cea8e4158b5d4_1_K_N,0,0,budget,1000,1001,46.798,0,90334
+ZF.Cardinal_AC,MEET_8636d33f3a760b84_0_K_N,0,0,budget,1000,1076,46.799,0,90335
+ZF.Cardinal_AC,Cardinal_AC.Card_le_imp_lepoll,0,0,budget,1000,1001,46.800,0,90338
+ZF.Cardinal_AC,MEET_43e43b521feb929e_0_K_N,0,0,budget,1000,1144,46.801,0,90521
+ZF.Cardinal_AC,Cardinal_AC.cardinal_UN_lt_csucc,0,0,budget,1000,1144,46.802,0,90523

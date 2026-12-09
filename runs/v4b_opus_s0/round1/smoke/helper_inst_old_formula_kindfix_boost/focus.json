@@ -1,0 +1,82 @@
+{
+ "lemma_table": "D:\\Stanford\\Coursework\\CS224V\\project_logic-board-game\\data\\tables\\lemmas.parquet",
+ "rules": [
+  {
+   "name": "inst_old_formula_kindfix",
+   "mult": 4.0,
+   "adjust": false,
+   "origin": null,
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "split_old_formula_kindfix",
+   "mult": 5.0,
+   "adjust": false,
+   "origin": null,
+   "kind": "SPLIT",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "helper_inst_old_formula_kindfix_boost",
+   "mult": 2.0,
+   "adjust": false,
+   "origin": [
+    "ARGS",
+    "BETA",
+    "CLASS",
+    "DEF_AGREE",
+    "DEF_AXIOM",
+    "DEF_CLASS",
+    "DEF_FUNC",
+    "DEF_LIFT",
+    "DEF_TOTAL",
+    "DEF_UNFOLD",
+    "DEF_UNIQ",
+    "EX",
+    "FUNC",
+    "MEET",
+    "SUBST",
+    "UNIQ"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  }
+ ]
+}

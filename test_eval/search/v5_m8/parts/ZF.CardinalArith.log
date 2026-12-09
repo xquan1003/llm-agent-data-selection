@@ -1,0 +1,8 @@
+AIFOL_SPLIT: 2625 held-out claims from <local test dir>/search/v5_m8/searched.tsv (eval)
+AIFOL_SPLIT: 101 test claims in ZF.CardinalArith
+policy <local test dir>/ckpt/v5_m8.pt: 48853 lemmas embedded in 4.2 s
+  BETA_095934ec1118c355_2                            proved 0 expansions, 0 goals, 0.01 s, 0 decisions
+  BETA_33821875b3e0ec52_2                            proved 0 expansions, 0 goals, 0.02 s, 0 decisions
+  BETA_663e568148bebd42_2                            proved 0 expansions, 0 goals, 0.03 s, 0 decisions
+  BETA_9a51c29ff588f9b4_2                            proved 0 expansions, 0 goals, 0.02 s, 0 decisions
+ZF.CardinalArith: 4 of 101 claims proved and checked (4 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform; 0 restate a lemma, not searched; 341.2 s; 7004 batches, 100984 goals ranked, 307.6 s ranking, 2.2 s in the runtime

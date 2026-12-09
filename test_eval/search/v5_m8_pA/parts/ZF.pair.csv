@@ -1,0 +1,6 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.pair,pair.snd_type,0,0,budget,1000,1051,26.818,0,4441
+ZF.pair,MEET_35c8933413761e58_2_K_N,0,0,budget,1000,1005,26.876,0,4519
+ZF.pair,BETA_ee7313f7a8dd3af3_0,0,0,budget,1000,1205,26.877,0,4521
+ZF.pair,MEET_35c8933413761e58_2_K,0,0,budget,1000,1069,26.878,0,4522
+ZF.pair,pair.splitI,0,0,budget,1000,1024,26.879,0,4523

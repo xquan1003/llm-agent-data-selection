@@ -1,0 +1,70 @@
+{
+ "weaknesses": {
+  "NAMED INST on the newest existential in goals with many variables (nv>=15)": {
+   "name": "NAMED INST on the newest existential in goals with many variables (nv>=15)",
+   "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15",
+   "compare_sql": "not (kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15) and kind in ('INST')",
+   "metric": "rank",
+   "explanation": "On the newest existential, helper proofs keep top1 ~0.35 and rank 1.0-1.7 at every variable count, but NAMED goals with nv>=15 collapse: top1 ~0.045, top10 0.15-0.59, rank ~2.76 vs ~1.6 for the other INST decisions (discover n~568, ~150 theorems). Controlled for nv / n_inst, NAMED is still 0.6-1.5 worse in rank than helper. The model mostly picks the right kind (kind_nll ~0.1-0.15 except nv>=60) but the wrong instance; the witness is almost always an old variable (v_is_fresh false), and the gap persists even where the symbolic closing-literal baseline does well. slice_history shows no movement over three rounds (rank 3.02->2.97->2.91 for n_inst>=1500), so the current plan's named_deep_inst rule is not fixing it.",
+   "confirm": {
+    "slice": {
+     "decisions": 545,
+     "groups": 122,
+     "value": 2.456619193538494
+    },
+    "rest": {
+     "decisions": 2571,
+     "groups": 146,
+     "value": 1.608233880087053
+    },
+    "gap": 0.848385313451441,
+    "gap_ci95": [
+     0.6685085932549752,
+     1.0391556472042678
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.456619193538494,
+    "comparison": 1.608233880087053
+   }
+  },
+  "Helper INST/SPLIT on a formula 3+ positions back: model picks CITE instead": {
+   "name": "Helper INST/SPLIT on a formula 3+ positions back: model picks CITE instead",
+   "where_sql": "kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED'",
+   "compare_sql": "not (kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED') and kind in ('SPLIT', 'INST')",
+   "metric": "top1",
+   "explanation": "In helper proofs, when the human move acts on an existential or conjunction at least 3 formulas back, the model puts ~75-80% of its mass on CITE (kind_nll ~5.1, top1 ~0.09 among all moves; discover n=286, ~270 theorems), whereas older-by-1-2 SPLITs are fine (top1 0.92) and newest-formula INST/SPLIT have top1 0.35/0.99. Last round's model did better on the same decisions (top1 ~0.08-0.47 by cell, all higher), so the slice is getting worse; the rules that targeted it (meet_inst_small, helper_small_split_beta) were dropped as harmful, so nothing in the current plan aims at it beyond the generic helper repair.",
+   "confirm": {
+    "slice": {
+     "decisions": 503,
+     "groups": 83,
+     "value": 0.09343936381709742
+    },
+    "rest": {
+     "decisions": 6228,
+     "groups": 156,
+     "value": 0.6644187540141298
+    },
+    "gap": -0.5709793901970324,
+    "gap_ci95": [
+     -0.6063501549187917,
+     -0.5287036867036381
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.7023843224160726,
+    "comparison": 0.7480430396336428
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {},
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Two weaknesses were submitted and both were accepted on the confirm half.\n\n1. **INST on the newest existential in hand-written (NAMED) theorems, goals with 15 or more variables** (`kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15`, metric rank).\n   - Confirm half: rank 2.46 against 1.61 for the other INST decisions (gap +0.85, 95% interval [0.67, 1.04]; 545 decisions, 122 theorem groups).\n   - The gap holds at the same variable count: helper proofs keep top1 about 0.35 at every variable count, while NAMED drops to about 0.045.\n   - The model mostly picks the right kind of move but the wrong instance; the witness is almost always a variable already in use.\n   - It has barely moved over three rounds (rank 3.02 → 2.97 → 2.91 where there are at least 1500 INST moves). That suggests the plan's `named_deep_inst` rule is not helping these newest-formula decisions, though that rule's own check only covers the older ones.\n\n2. **Helper INST/SPLIT on a formula 3 or more positions back** (`kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED'`, metric top1).\n   - Confirm half: top1 0.093 against 0.664 (gap -0.57, 95% interval [-0.61, -0.53]; 503 decisions, 83 theorem groups).\n   - The model puts about 75–80% of its probability on CITE here (kind_nll about 5). SPLITs on a formula only 1–2 back are fine (top1 0.92).\n   - It got worse since the previous round's model, and both rules that targeted it (`meet_inst_small`, `helper_small_split_beta`) were dropped as harmful. Only the general helper repair in the plan touches it.\n\nRuled out or left alone:\n- **CITE in NAMED theorems:** worse at every count of INST moves, but `named_cite_sqrt` already targets it.\n- **NAMED INST on an older existential:** already targeted by `named_deep_inst`. Its check was unclear rather than failed, so I didn't submit a variation.\n- **NAMED SPLIT:** fine. The only weak part, SPLIT on an older formula, has just 25 decisions.\n- **Helper CITE of rarely cited lemmas (cited fewer than 200 times in the part):** clearly worse, but it is mostly an effect of how often the lemma occurs. It is slowly improving without help (rank 4.93 → 4.15) and it is helper-only, so I didn't submit it.\n- **Breakdown by session:** no separate pattern beyond the ones above.",
+  "B": "I'm submitting no new rules this round. For both weaknesses, the earlier rounds show that drawing more theorems of the kinds the pool can select either did not help or made things worse.\n\n**What I found about uniform sampling.** Adding up `times_sampled` shows that a draw picks a theorem and trains one decision from it, so uniform sampling is close to uniform over theorems. That means it is already dominated by small MEET and BETA helper proofs (about 66k of the 97k theorems). Earlier hypotheses, including mine, assumed uniform draws were dominated by the huge NAMED and CLASS proofs, so a rule favouring small MEET/BETA proofs mostly repeats what uniform already does.\n\n**Weakness 1: NAMED INST on the newest existential, nv>=15 (rank 2.46 vs 1.61).**\n- 460 of the 568 discover decisions sit in claims with depth ≥300.\n- In proofs of depth 100–1000 the slice improved from 2.64 to 2.42 over two rounds. The other INST decisions improved from 1.75 to 1.61 in the same time, so the slice's relative gain is only about 0.04 per round. The check needs 0.3.\n- In proofs of depth ≥1000 the slice got worse (3.39 to 3.45), even though `named_deep_inst` (sqrt(n_inst) weight) already gives those theorems about 2.6x the per-theorem weight of the mid-depth ones.\n- My guess is that it is a limit of the model or its input on goals with up to about 1000 formulas, not missing data. That is a guess: nothing here measures truncation.\n- The base plan's `named_deep_inst` already draws exactly these theorems. A version limited to depth 100–1000 would rate a confidence near 0.05–0.1, so I left it out.\n\n**Weakness 2: helper INST/SPLIT on a formula 3+ positions back, where the model picks CITE (top1 0.09).**\n- About 213 of 286 discover decisions are in MEET/BETA proofs, mostly with claim_decisions < 200, and nearly all in parts with ≥3000 lemmas.\n- The slice fell from 0.19 to 0.10 top1 in the very round that `meet_inst_small` and `helper_small_split_beta` added 27% more draws of exactly these small MEET/BETA proofs. The SPLIT part fell hardest: top1 0.44 to 0.24, nll 3.1 to 6.1.\n- The nearby newest-formula INST/SPLIT decisions in the same small proofs stayed fine (top1 0.73 to 0.75).\n- The pool has no attribute that picks out decisions on older formulas (diag's `goal_width` and `k_from_end` have no counterpart in pool).\n- Both harmful rules are now dropped, and the helper repair puts 10% of draws into uniform helper sampling. I expect the slice to recover at least partly without a new rule. A rule claiming that recovery would mostly be riding on the removal of the earlier rules, not adding a fix of its own.\n\n**What I couldn't do.** I ran out of tool calls before I could test another selection idea, so this rests on the slice_history evidence above.\n\n**Suggestions:**\n- Watch whether weakness 2 recovers after this round; I expect at least part of it to.\n- Treat weakness 1 as probably a model or input limit on very wide NAMED goals rather than something sampling can fix."
+ }
+}

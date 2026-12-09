@@ -1,0 +1,24 @@
+{
+ "_comment": "Scripted tool calls for --llm scripted. They test the loop, the tools and the checks. They are not an agent's judgment, and the conditions are guesses made before any model was scored.",
+ "A": [
+  [["run_sql", {"query": "select kind, count(*) n, avg(top10::double) top10, median(rank) med from diag group by 1 order by 1"}]],
+  [["run_sql", {"query": "select origin = 'NAMED' as named, kind, count(*) n, avg(top10::double) top10 from diag group by 1, 2 order by 1, 2"}]],
+  [["run_sql", {"query": "select case when lemma_cites_all <= 2 then 'a_rare' when lemma_cites_all <= 20 then 'b_mid' else 'c_common' end bucket, count(*) n, avg(top10::double) top10, median(n_cite) lemmas from diag where kind = 'CITE' group by 1 order by 1"}]],
+  [["show_examples", {"where_sql": "kind = 'CITE' and lemma_cites_all <= 2", "n": 2}]],
+  [["submit_weakness", {"name": "W_rare_lemma", "where_sql": "kind = 'CITE' and lemma_cites_all <= 2", "metric": "top10", "explanation": "dry run: lemmas the training pool cites at most twice"}]],
+  [["submit_weakness", {"name": "W_bad_column", "where_sql": "claim like 'ZF%'", "metric": "top10", "explanation": "dry run: must be refused, it names theorems"}]],
+  [["submit_weakness", {"name": "W_noop_cite", "where_sql": "kind = 'CITE' and not changes_goal", "metric": "top10", "explanation": "dry run: cites that leave the goal as it was"}]],
+  [["finish", {"summary": "dry run"}]]
+ ],
+ "B": [
+  [["query_pool", {"query": "select origin, count(*) n, sum((min_lemma_freq <= 2)::int) with_rare from pool group by 1 order by 2 desc"}]],
+  [["submit_rule", {"name": "R_rare_lemma", "weakness": "W_rare_lemma", "hypothesis": "dry run", "weight_sql": "case when coalesce(min_lemma_freq, 99) <= 2 then 5.0 else 1.0 end", "prediction": {"slice_sql": "kind = 'CITE' and lemma_cites_all <= 2", "metric": "top10", "at_least": 0.15, "guard": {"slice_sql": "kind = 'SPLIT'", "metric": "top1", "max_drop": 0.02}}}]],
+  [["submit_rule", {"name": "R_bad", "weakness": "W_rare_lemma", "hypothesis": "dry run: must be refused, one constant weight", "weight_sql": "1.0", "prediction": {"slice_sql": "kind = 'CITE'", "metric": "top10", "at_least": 0.5}}]],
+  [["run_pilot", {"rule": "R_rare_lemma"}]],
+  [["finish", {"summary": "dry run"}]]
+ ],
+ "C": [
+  [["submit_allocation", {"uniform_share": 0.2, "rules": [{"rule": "R_rare_lemma", "share": 0.8}], "reason": "dry run: must be refused, uniform below 30%"}]],
+  [["submit_allocation", {"uniform_share": 0.5, "rules": [{"rule": "R_rare_lemma", "share": 0.5}], "reason": "dry run"}]]
+ ]
+}

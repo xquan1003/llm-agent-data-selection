@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-AC.AC16_lemmas,MEET_fe1b0abe5d479405_2_K_N,0,0,budget,1000,1001,14.489,0,50661
+ZF-AC.AC16_lemmas,MEET_d8ceede158bef026_0_K_N,0,0,budget,1000,1001,14.492,0,50662
+ZF-AC.AC16_lemmas,MEET_f489c124878e8b9a_C_K_N,0,0,budget,1000,1001,14.494,0,50665
+ZF-AC.AC16_lemmas,AC16_lemmas.well_ord_infinite_subsets_eqpoll_X,0,0,budget,1000,1001,14.495,0,50666

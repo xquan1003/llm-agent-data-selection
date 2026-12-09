@@ -1,0 +1,149 @@
+{
+ "lemma_table": "D:\\Stanford\\Coursework\\CS224V\\project_logic-board-game\\data\\tables\\lemmas.parquet",
+ "rules": [
+  {
+   "name": "inst_old_formula_kindfix",
+   "mult": 1.4142135623730951,
+   "adjust": false,
+   "origin": null,
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "named_inst_old_kindfix",
+   "mult": 1.5811388300841898,
+   "adjust": false,
+   "origin": [
+    "NAMED"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "meet_inst_old_kindfix_strong",
+   "mult": 2.5,
+   "adjust": false,
+   "origin": [
+    "MEET"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "named_cite_common_lemma_inkind",
+   "mult": 1.5811388300841898,
+   "adjust": true,
+   "origin": [
+    "NAMED"
+   ],
+   "kind": "CITE",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    null,
+    null
+   ],
+   "lemma_cites_all": [
+    100.0,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "helper_nonmeet_inst_old_kindfix",
+   "mult": 2.0,
+   "adjust": false,
+   "origin": [
+    "ARGS",
+    "BETA",
+    "CLASS",
+    "DEF_AGREE",
+    "DEF_AXIOM",
+    "DEF_CLASS",
+    "DEF_FUNC",
+    "DEF_LIFT",
+    "DEF_TOTAL",
+    "DEF_UNFOLD",
+    "DEF_UNIQ",
+    "EX",
+    "FUNC",
+    "SUBST",
+    "UNIQ"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    3.0,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  },
+  {
+   "name": "named_inst_wide_recent_kindfix",
+   "mult": 2.5,
+   "adjust": false,
+   "origin": [
+    "NAMED"
+   ],
+   "kind": "INST",
+   "goal_width": [
+    120.0,
+    null
+   ],
+   "k_from_end": [
+    null,
+    2.0
+   ],
+   "lemma_cites_all": [
+    null,
+    null
+   ],
+   "lemma_synthetic": null
+  }
+ ]
+}

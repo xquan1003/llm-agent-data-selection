@@ -1,0 +1,7 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Brouwer,BETA_a2e7387ba132c6e3_2,0,0,budget,1000,1106,64.284,0,91270
+ZF-Induct.Brouwer,MEET_f11b936dbb01288d_1_K_N,0,0,budget,1000,1001,65.430,0,91271
+ZF-Induct.Brouwer,MEET_6151823f8e8647b5_C_K_N,0,0,budget,1000,1055,65.431,0,91273
+ZF-Induct.Brouwer,Brouwer.Well.dom_subset,0,0,budget,1000,1067,65.432,0,91274
+ZF-Induct.Brouwer,BETA_6aa463a2a3f5d1ed_2,0,0,budget,1000,1077,64.930,0,91297
+ZF-Induct.Brouwer,Brouwer.Well.induct,0,0,budget,1000,1199,65.432,0,91326

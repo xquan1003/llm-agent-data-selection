@@ -1,0 +1,42 @@
+{
+ "counts": {
+  "ours:pilot_v4b_m8": {
+   "all": 10,
+   "searched": 196,
+   "NAMED": "0 / 16",
+   "BETA": "9 / 37",
+   "MEET": "1 / 102"
+  },
+  "team:v4b_m8": {
+   "all": 10,
+   "searched": 196,
+   "NAMED": "0 / 16",
+   "BETA": "9 / 37",
+   "MEET": "1 / 102"
+  },
+  "team:u0_r8": {
+   "all": 12,
+   "searched": 196,
+   "NAMED": "0 / 16",
+   "BETA": "11 / 37",
+   "MEET": "1 / 102"
+  }
+ },
+ "pairs": {
+  "ours:pilot_v4b_m8 vs team:v4b_m8": {
+   "only_a": 0,
+   "only_b": 0,
+   "p": 1.0
+  },
+  "ours:pilot_v4b_m8 vs team:u0_r8": {
+   "only_a": 0,
+   "only_b": 2,
+   "p": 0.5
+  },
+  "team:v4b_m8 vs team:u0_r8": {
+   "only_a": 0,
+   "only_b": 2,
+   "p": 0.5
+  }
+ }
+}

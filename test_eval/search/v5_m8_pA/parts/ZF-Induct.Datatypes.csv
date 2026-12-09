@@ -1,0 +1,10 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Datatypes,Datatypes.data.Con0_EX,0,0,budget,1000,1019,50.153,0,34904
+ZF-Induct.Datatypes,UNIQ_80381ec880136de3,0,0,budget,1000,1126,50.112,0,35773
+ZF-Induct.Datatypes,EX_80381ec880136de3,0,0,budget,1000,1002,50.154,0,35774
+ZF-Induct.Datatypes,Datatypes.enum.C29_EX,0,0,budget,1000,1044,50.155,0,35775
+ZF-Induct.Datatypes,UNIQ_efec4cc79d3c18de,0,0,budget,1000,1118,50.113,0,35813
+ZF-Induct.Datatypes,EX_efec4cc79d3c18de,0,0,budget,1000,1002,50.156,0,35814
+ZF-Induct.Datatypes,Datatypes.enum.C33_EX,0,0,budget,1000,1048,50.157,0,35815
+ZF-Induct.Datatypes,MEET_84887b326454b5a9_C_K,0,0,budget,1000,1017,50.157,0,36409
+ZF-Induct.Datatypes,MEET_24c78b8db7c4df3b_C_K,0,0,budget,1000,1017,50.158,0,36455

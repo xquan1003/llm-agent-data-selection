@@ -1,0 +1,12 @@
+# The two demo scripts in scripts/ need only the Python 3 standard library.
+# The agent loop, evaluation and INST prior need the packages below (Python 3.12),
+# plus ai-fol (not included; see README) and PyTorch with CUDA.
+torch>=2.4
+numpy
+pandas
+pyarrow
+duckdb
+scikit-learn
+psutil
+anthropic
+pytest

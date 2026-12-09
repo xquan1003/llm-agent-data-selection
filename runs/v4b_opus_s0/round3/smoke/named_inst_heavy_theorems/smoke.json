@@ -1,0 +1,10 @@
+{
+ "s_per_step": 1.5373256200022296,
+ "gpu_peak_gb": 9.06,
+ "oom_skipped": 0,
+ "records": 3,
+ "steps": 30,
+ "seconds": 76,
+ "ok": true,
+ "why": null
+}

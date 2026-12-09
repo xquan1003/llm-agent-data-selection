@@ -1,0 +1,6 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.IntDiv.7,MEET_7cc0b21d44304357_C_K,0,0,budget,1000,1038,39.083,0,74457
+ZF.IntDiv.7,MEET_07a5421943d2331f_4_K_N,0,0,budget,1000,1061,39.084,0,74458
+ZF.IntDiv.7,MEET_e846a7a4b1a9fc88_2_K_N,0,0,budget,1000,1019,39.085,0,74459
+ZF.IntDiv.7,MEET_77eba3453f7d0fb3_C_K_N,0,0,budget,1000,1075,39.086,0,74462
+ZF.IntDiv.7,IntDiv.zdiv_zmult_zmult1_aux1,0,0,budget,1000,1203,38.818,0,74463

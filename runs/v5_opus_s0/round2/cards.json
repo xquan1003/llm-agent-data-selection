@@ -1,0 +1,245 @@
+{
+ "weaknesses": {
+  "INST on older formulas (k_from_end>=3): CITE still takes the mass": {
+   "name": "INST on older formulas (k_from_end>=3): CITE still takes the mass",
+   "where_sql": "kind='INST' and k_from_end>=3",
+   "compare_sql": "kind='INST' and k_from_end=0",
+   "metric": "kind_nll",
+   "explanation": "339 discover decisions. Kind_nll is about 1.0 here (NAMED 1.53, BETA 1.23, CLASS 1.10, MEET 0.81) against about 0.1 for INST on the newest formula. Mean p_cite is 0.28 (helper) and 0.49 (NAMED), and in 30% / 51% of these decisions CITE gets more than half the mass. Mean nll is 5.5 (NAMED 9.0), so the slice carries a large part of the INST score. INST is under-predicted in every origin group of the calibration table (overall 0.381 against a 0.409 share). The mined negatives fixed the CITE over-prediction at k=0 goals but not at goals whose INST target is an old formula. The current rule old_inst_x3 is logit-adjusted and aims at the in-kind rank, so it cannot fix the kind choice. Wide goals are worst (goal_width>=200: kind_nll 2.47, nll 10.9).",
+   "confirm": {
+    "slice": {
+     "decisions": 516,
+     "groups": 113,
+     "value": 0.9574603589318457
+    },
+    "rest": {
+     "decisions": 2584,
+     "groups": 156,
+     "value": 0.06776497359048479
+    },
+    "gap": 0.8896953853413608,
+    "gap_ci95": [
+     0.7522988603690781,
+     1.040814906012296
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.6712869829206904,
+    "comparison": 1.5357920109767036
+   }
+  },
+  "NAMED theorems citing hand-written (non-synthetic) lemmas: which lemma": {
+   "name": "NAMED theorems citing hand-written (non-synthetic) lemmas: which lemma",
+   "where_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic",
+   "compare_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic",
+   "metric": "rank",
+   "explanation": "167 discover decisions from about 120 NAMED theorems. Mean ln(1+rank_in_kind) is 4.61 (median rank 148), nll 7.9 and kind_nll about 0.9, against a rank of about 1.9 for helper CITEs of non-synthetic lemmas. The gap holds even for frequently cited lemmas (lemma_cites_all>2000: NAMED 3.66 against helper 0.72). These are the most expensive decisions per theorem in NAMED. Training clearly moves this slice: uniform goes 6.80 to 4.81 over rounds 0-8, and this line goes 6.69, 5.03, 4.61. So more draws of exactly these decisions should keep paying, for any lemma frequency, not only the rare ones that rare_cite_x2.5 covers.",
+   "confirm": {
+    "slice": {
+     "decisions": 235,
+     "groups": 109,
+     "value": 4.451748662828673
+    },
+    "rest": {
+     "decisions": 398,
+     "groups": 76,
+     "value": 1.9687229906483328
+    },
+    "gap": 2.4830256721803403,
+    "gap_ci95": [
+     1.9505121366326656,
+     3.0333470082067344
+    ]
+   },
+   "confirm_rank": {
+    "slice": 4.451748662828673,
+    "comparison": 1.9687229906483328
+   }
+  },
+  "NAMED INST on recent formulas in wide goals (goal_width>=200): move kind": {
+   "name": "NAMED INST on recent formulas in wide goals (goal_width>=200): move kind",
+   "where_sql": "kind='INST' and origin='NAMED' and k_from_end<3 and goal_width>=200",
+   "compare_sql": "kind='INST' and origin='NAMED' and k_from_end<3 and goal_width<200",
+   "metric": "kind_nll",
+   "explanation": "360 discover decisions from 90 NAMED theorems. Kind_nll is 0.41 (mean p_cite 0.14; 10% have p_cite>0.5) and nll 4.7. On narrower goals INST on a recent formula is picked almost for sure (kind_nll about 0.02-0.09). This line is now worse here than the uniform mean at round 2 (0.24), and in the uniform lines this slice's kind_nll worsens over the schedule (0.24 to 1.15 by round 8), so the CITE leak in wide NAMED goals tends to grow. The witness choice here (rank about 3.2) hardly moves under any training. The gain left is in the kind choice: keep INST from losing mass to CITE as the CITE rules raise lemma scores.",
+   "confirm": {
+    "slice": {
+     "decisions": 286,
+     "groups": 74,
+     "value": 0.4473778449974631
+    },
+    "rest": {
+     "decisions": 463,
+     "groups": 119,
+     "value": 0.03441583808273454
+    },
+    "gap": 0.41296200691472856,
+    "gap_ci95": [
+     0.30107894275420527,
+     0.5312166993658247
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.936026597455292,
+    "comparison": 1.7344484125293578
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {},
+ "allocation": null,
+ "rejected": [
+  {
+   "stage": "B",
+   "input": {
+    "name": "named_handwritten_cite_x2",
+    "kind": "CITE",
+    "origin": [
+     "NAMED"
+    ],
+    "lemma_synthetic": false,
+    "mult": 2,
+    "weakness": "NAMED theorems citing hand-written (non-synthetic) lemmas: which lemma",
+    "hypothesis": "NAMED CITEs of hand-written lemmas have rank 4.6 (median rank 148) against ~1.9 for helper CITEs of the same lemma type, also for frequently cited lemmas (3.66 vs 0.72) that neither rare_cite nor mid_freq_cite covers. This slice responds to training steadily (uniform 6.8 to 4.8; this line 6.69, 5.03, 4.61), so more draws of exactly these decisions should keep paying. Logit-adjusted so the kind prior is untouched; with mined negatives the leak into INST/SPLIT should be small, and the new NAMED wide INST rule guards the cell where it would show.",
+    "prediction": {
+     "slice_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic",
+     "compare_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic",
+     "metric": "rank",
+     "at_least": 0.15
+    },
+    "confidence": 0.3
+   },
+   "why": "the plan already has 6 focus rules"
+  }
+ ],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 2. Three weaknesses accepted on the confirm half.\n\n1. **INST on older formulas (kind='INST' and k_from_end>=3), kind_nll.** Slice 0.957 against 0.068 for INST with k_from_end=0; gap +0.89, interval [0.75, 1.04], 516 decisions. CITE still takes much of the mass at these goals: mean p_cite is 0.28 for helpers and 0.49 for NAMED, and nll is 9.0 for NAMED. INST is under-predicted in every origin group (0.381 against a 0.409 share). The existing old_inst_x3 rule is logit-adjusted, so it cannot change the kind choice. Suggestion for stage B: an adjust=false INST rule with k_from_end>=3 at a moderate mult (about 2). Check it against the overshoot test, since the mined negatives already fixed the CITE leak at k=0 goals.\n\n2. **NAMED CITE of non-synthetic lemmas, rank.** Slice 4.45 against 1.97 for helper CITEs of non-synthetic lemmas; gap +2.48, 235 decisions, 109 theorem groups. Training moves this slice well: this line went 6.69, 5.03, 4.61, and uniform goes 6.80 to 4.81 over rounds 0-8. The gap holds for frequently cited lemmas too (lemma_cites_all>2000: 3.66 against 0.72). Suggestion for stage B: a logit-adjusted focus rule on origin NAMED, kind CITE and lemma_synthetic false, beyond the rare_cite rule.\n\n3. **NAMED INST on recent formulas (k_from_end<3) in wide goals (goal_width>=200), kind_nll.** Slice 0.447 against 0.034 for the same decisions in narrower goals; gap +0.41, 286 decisions. This line (0.41) is worse here than the uniform mean at round 2 (0.24), and in the uniform lines this kind_nll grows from 0.24 to 1.15 by round 8. Watch for CITE rules leaking mass here; a small adjust=false INST rule with goal_width>=200 is a possible fix.\n\nRuled out or left alone:\n- **INST witness choice (in-kind rank).** It is strongly tied to inst_feat_rank and n_inst, and training does not move it in this line or the uniform lines (rank about 2.5 flat over all rounds). Not worth draws.\n- **SPLIT.** Nearly solved in every origin group.\n- **Helper CITE in wide goals, kind_nll.** It is under-predicted (MEET CITE kind_nll 0.28 against 0.007 for uniform), but the round-1 weakness and the helper_wide_cite_x2 rule already cover it, and the MEET CITE cell is still well ahead of uniform overall.\n- **Rare lemma CITEs.** The rare_cite_x2.5 rule already covers them; rank keeps improving (helper 5.79 to 5.48, NAMED 5.27 to 4.86).",
+  "B": "Round 2 plan: two new rules that shift the move-kind prior, one swap of a CITE rule, and no new theorem rule.\n\n**Rules added and dropped**\n1. **old_inst_kind_x2 (added).** INST with k_from_end>=3, x2, adjust=false. It comes on top of the logit-adjusted old_inst_x3, so these decisions are drawn about 6x as often and the model learns that such moves are right 2x more often. Kind_nll on this slice is still about 1.0 (mean p_cite 0.28 for helpers, 0.49 for NAMED), and INST is under-predicted in every origin group (0.381 against a 0.409 share), so there is room before the overshoot check bites.\n   - Prediction: kind_nll better by at least 0.2 than the control (INST with k_from_end=0) and the uniform lines. Confidence 0.45.\n2. **named_wide_recent_inst_kind_x2 (added).** NAMED INST with k_from_end<=2 and goal_width>=200, x2, adjust=false. CITE takes mass from INST in wide NAMED goals: kind_nll 0.41 here, against 0.26 for the uniform mean, and in the uniform lines it grows to 1.2 by round 8. NAMED INST is under-predicted (0.396 against a 0.443 share). The rule also guards against leaks from the NAMED CITE rules.\n   - Prediction: kind_nll better by at least 0.15 than the same decisions in goals narrower than 200. Confidence 0.4.\n3. **helper_wide_cite_x2 (dropped from the base plan).** It freed one of the six focus-rule slots. Its check showed nothing specific to its slice: +0.051 kind_nll [-0.19, +0.29], and its slice moved by the same amount as its control (-0.180 against -0.169). Being logit-adjusted, it cannot fix the kind bias it was aimed at. Helper CITE in-kind nll is already far ahead of uniform (MEET 2.00 against 3.57).\n4. **named_handwritten_cite_x2 (added).** NAMED CITE of non-synthetic lemmas, x2, logit-adjusted. Rank is 4.61 here against about 1.97 for helper CITEs, including frequently cited lemmas that no other rule covers. Training keeps moving this slice: this line 6.69 → 5.03 → 4.61, uniform 6.80 → 4.81 over all rounds.\n   - Prediction: rank better by at least 0.15 than helper CITEs of non-synthetic lemmas. Confidence 0.3.\n\n**Rules kept unchanged:** rare_cite_x2.5, old_inst_x3, mid_freq_cite_x2 and named_theorems_x3 (share 0.15). All four were unclear this round and the script keeps them one more round.\n\n**Planned draws:** INST 47.4%, SPLIT 39.1%, CITE 13.6%, inside the 30/25/5% floors. SPLIT loses draws, which costs little because it is nearly solved in every origin group.\n\n**Risk to watch:** both new adjust=false INST rules could overshoot and trip the overshoot check. Next round, check the calibration table: INST p should rise toward its share without going past it."
+ },
+ "focus_rules": {
+  "old_inst_kind_x2": {
+   "type": "focus",
+   "weakness": "INST on older formulas (k_from_end>=3): CITE still takes the mass",
+   "hypothesis": "Mined negatives fixed the CITE over-prediction at k=0 INST goals but at goals whose INST target is an old formula kind_nll is still ~1.0 (p_cite 0.28 helper / 0.49 NAMED; 30%/51% with p_cite>0.5). INST is under-predicted in every origin group (0.381 vs 0.409 share), so there is room to shift the kind prior. old_inst_x3 is logit-adjusted and cannot move the kind choice (it targets in-kind rank, which barely moves). An adjust=false x2 on top teaches that INST on old formulas is right more often than the model thinks, as in v4b where such rules gave most of the gain; moderate mult because the mined negatives already removed part of the bias (overshoot check).",
+   "condition": {
+    "origin": null,
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='INST' and k_from_end>=3",
+    "compare_sql": "kind='INST' and k_from_end=0",
+    "metric": "kind_nll",
+    "at_least": 0.2
+   },
+   "adjust": false,
+   "confidence": 0.45,
+   "matched_share_before": 0.1284,
+   "plan_draws_by_kind": {
+    "INST": 0.4637,
+    "SPLIT": 0.3938,
+    "CITE": 0.1425
+   },
+   "matched_share_after": 0.1808
+  },
+  "named_wide_recent_inst_kind_x2": {
+   "type": "focus",
+   "weakness": "NAMED INST on recent formulas in wide goals (goal_width>=200): move kind",
+   "hypothesis": "In wide NAMED goals CITE leaks mass from INST on recent formulas (kind_nll 0.41 vs 0.03 in narrower goals; this line is behind uniform's 0.26 here), and the leak grows over the schedule in the uniform lines (to 1.2 by round 8) and is pushed by this line's NAMED CITE rules. NAMED INST is under-predicted (0.396 vs 0.443 share). An adjust=false x2 on exactly these moves raises the INST prior where the leak happens; the witness rank there does not move with training, so the gain must come from the kind choice.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     200.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     2.0
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 200, false) and coalesce(k_from_end <= 2, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='INST' and origin='NAMED' and k_from_end<3 and goal_width>=200",
+    "compare_sql": "kind='INST' and origin='NAMED' and k_from_end<3 and goal_width<200",
+    "metric": "kind_nll",
+    "at_least": 0.15
+   },
+   "adjust": false,
+   "confidence": 0.4,
+   "matched_share_before": 0.0246,
+   "plan_draws_by_kind": {
+    "INST": 0.472,
+    "SPLIT": 0.3883,
+    "CITE": 0.1397
+   },
+   "matched_share_after": 0.0358
+  },
+  "named_handwritten_cite_x2": {
+   "type": "focus",
+   "weakness": "NAMED theorems citing hand-written (non-synthetic) lemmas: which lemma",
+   "hypothesis": "NAMED CITEs of hand-written lemmas have rank 4.6 (median rank 148) against ~1.9 for helper CITEs of the same lemma type, also for frequently cited lemmas (3.66 vs 0.72) that neither rare_cite nor mid_freq_cite covers. This slice responds to training steadily (uniform 6.8 to 4.8; this line 6.69, 5.03, 4.61), so more draws of exactly these decisions should keep paying. Logit-adjusted so the kind prior is untouched; with mined negatives the leak into INST/SPLIT should be small, and the new NAMED wide INST rule guards the cell where it would show.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": false
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'CITE' and coalesce(lemma_synthetic = false, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic",
+    "compare_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic",
+    "metric": "rank",
+    "at_least": 0.15
+   },
+   "adjust": true,
+   "confidence": 0.3,
+   "matched_share_before": 0.0256,
+   "plan_draws_by_kind": {
+    "INST": 0.4735,
+    "SPLIT": 0.3906,
+    "CITE": 0.1358
+   },
+   "matched_share_after": 0.0378
+  }
+ },
+ "theorem_rules": {}
+}

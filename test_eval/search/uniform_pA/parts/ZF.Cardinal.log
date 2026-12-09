@@ -1,0 +1,7 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/uniform_pA/searched.tsv (eval)
+AIFOL_SPLIT: 58 test claims in ZF.Cardinal
+  BETA_4a6793afac1b57d3_0                            proved 8 expansions, 8 goals, 0.09 s, 1 decisions
+  BETA_ba0d47b55f40c9e1_0                            proved 5 expansions, 6 goals, 0.06 s, 1 decisions
+  BETA_13ddf32a9eb354f5_1                            proved 6 expansions, 8 goals, 0.09 s, 1 decisions
+  BETA_43b01cf050523d26_0                            proved 0 expansions, 0 goals, 0.01 s, 0 decisions
+ZF.Cardinal: 4 of 57 claims proved and checked (4 proved) at 1000 expansions, policy uniform, prior 2,1,2 (budget 20000, dedup: 6.2 s, {'formulas': 253072, 'stale': 6}); 1 restate a lemma, not searched; 86.6 s; 7007 batches, 53088 goals ranked, 55.0 s ranking, 23.0 s in the runtime

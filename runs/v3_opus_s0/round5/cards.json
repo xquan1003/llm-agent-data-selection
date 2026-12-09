@@ -1,0 +1,142 @@
+{
+ "weaknesses": {
+  "INST on an older existential (k_from_end>0), all origins: model puts its mass on CITE": {
+   "name": "INST on an older existential (k_from_end>0), all origins: model puts its mass on CITE",
+   "where_sql": "kind='INST' and k_from_end>0",
+   "compare_sql": "not (kind='INST' and k_from_end>0) and kind in ('INST')",
+   "metric": "nll",
+   "explanation": "344 discover decisions (helper 216, NAMED 128). The model gives the human INST almost no probability: nll 10.9 vs ~3.5 for newest-existential INST, top1 0.05 vs ~0.23. In helper proofs it is a kind-choice failure (MEET older INST: top_kind CITE 94%, kind_nll 8.4; CLASS 88%; BETA 55%) although in-kind rank is fine; in NAMED proofs in-kind rank is also bad (5.2). slice_history: nll got worse in the last two rounds (9.03 -> 9.79 -> 10.89) and top1 has stayed at ~0.05 since round 0. No rule in the current plan targets it (meet_inst_small and helper_small_split_beta were dropped as harmful).",
+   "confirm": {
+    "slice": {
+     "decisions": 532,
+     "groups": 114,
+     "value": 10.363252221641684
+    },
+    "rest": {
+     "decisions": 2584,
+     "groups": 156,
+     "value": 2.762906504627721
+    },
+    "gap": 7.600345717013963,
+    "gap_ci95": [
+     6.6342785681985115,
+     8.40838603609679
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.504311962267126,
+    "comparison": 1.5738160645409303
+   }
+  },
+  "NAMED INST on the newest existential in goals of 50+ formulas: kind choice and witness both fail, and it is getting worse": {
+   "name": "NAMED INST on the newest existential in goals of 50+ formulas: kind choice and witness both fail, and it is getting worse",
+   "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and goal_width>=50",
+   "compare_sql": "kind='INST' and k_from_end=0 and origin<>'NAMED' and goal_width>=50",
+   "metric": "top10",
+   "explanation": "584 discover decisions, 135 theorems. top10 among all moves is 0.22 against 0.64 for helper newest-existential INST in goals of the same width (50+), and nll is 6.0 against 2.4. Two things fail. Kind choice: -ln p_inst is 2.16 vs 0.26, and top_kind is CITE in 47-81% of these decisions as width grows. Witness: in-kind rank is 2.82 vs 1.48. It is getting worse: top10 fell from 0.26 to 0.22 since the previous model, in every width bin 50-150, 150-300 and 300+, and this is the harmed NAMED INST cell of the kind check. Narrow NAMED goals (<50) are fine (top10 0.89). Older-existential INST is excluded, so this does not overlap the submission above. The plan has only the generic NAMED repair, and its CITE-heavy rare-cite rule was flagged harmful_guard for this cell.",
+   "confirm": {
+    "slice": {
+     "decisions": 539,
+     "groups": 128,
+     "value": 0.2597402597402597
+    },
+    "rest": {
+     "decisions": 658,
+     "groups": 67,
+     "value": 0.6033434650455927
+    },
+    "gap": -0.34360320530533295,
+    "gap_ci95": [
+     -0.4196708651588491,
+     -0.27897605661811614
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.667452072093764,
+    "comparison": 1.6213762358523307
+   }
+  },
+  "SPLIT on an older conjunction (k_from_end>0): model picks CITE or another move": {
+   "name": "SPLIT on an older conjunction (k_from_end>0): model picks CITE or another move",
+   "where_sql": "kind='SPLIT' and k_from_end>0",
+   "compare_sql": "not (kind='SPLIT' and k_from_end>0) and kind in ('SPLIT')",
+   "metric": "top1",
+   "explanation": "168 discover decisions, about 150 theorems. top1 among all moves is about 0.77, against 0.995 for SPLIT on the newest conjunction. nll is about 1.4 vs 0.04, and most of it is kind choice (-ln p_split 0.8 for helpers, 2.3 for NAMED). The worst part is 3+ positions back: 70 helper decisions with top1 0.54 and 5 NAMED with top1 0. This is the SPLIT side of the recency prior also seen in older-existential INST. It was found in rounds 1 and 4. Its only rule (helper_small_split_beta) was dropped as harmful, so nothing in the plan targets it now.",
+   "confirm": {
+    "slice": {
+     "decisions": 215,
+     "groups": 68,
+     "value": 0.7069767441860465
+    },
+    "rest": {
+     "decisions": 3400,
+     "groups": 155,
+     "value": 0.9955882352941177
+    },
+    "gap": -0.28861149110807116,
+    "gap_ci95": [
+     -0.358634672908831,
+     -0.22390471099121778
+    ]
+   },
+   "confirm_rank": {
+    "slice": 0.08863209517250752,
+    "comparison": 0.0014270677246822402
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "named_lowcite_fullmix": {
+   "s_per_step": 2.7620780700002796,
+   "gpu_peak_gb": 9.92,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 152,
+   "baseline_s_per_step": 1.429812721000053,
+   "ok": false,
+   "why": "2.76 s per step against 1.43 s in the last round (limit 1.5x)"
+  }
+ },
+ "allocation": null,
+ "rejected": [
+  {
+   "stage": "A",
+   "input": {
+    "name": "BETA helper INST on the newest existential: wrong witness at the top (peeling nested-existential chains)",
+    "where_sql": "kind='INST' and k_from_end=0 and origin='BETA'",
+    "metric": "top1",
+    "explanation": "238 discover decisions, 167 theorems. top1 is 0.16 against 0.38 for MEET, ARGS, SUBST and CLASS newest-existential INST, with similar goal width (~44) and n_inst (~590). The kind choice is fine (kind_nll 0.05), so the model puts the wrong witness first. The gap holds within every bin of the symbolic baseline: when inst_feat_rank=0, BETA top1 is 0.31 vs MEET 0.90; with rank under 10 it is 0.10 vs 0.38; with 10 or more, 0.04 vs 0.07. In the examples, BETA goals are long chains of nested existentials peeled one level at a time (each new formula is the previous one minus a quantifier), and the witness the model ranks just above the human one is a neighbouring variable. slice_history: top1 has stayed flat at 0.16-0.21 since round 0. No plan rule targets it."
+   },
+   "why": "not confirmed: on the confirm half the slice's top1 is 0.191 against 0.216 for the comparison, gap -0.025, 95% interval [-0.069, +0.024] (need a gap of 0.1 with the interval excluding 0)"
+  },
+  {
+   "stage": "B",
+   "input": {
+    "name": "named_lowcite_fullmix",
+    "weakness": "NAMED INST on the newest existential in goals of 50+ formulas: kind choice and witness both fail, and it is getting worse",
+    "weight_sql": "case when origin='NAMED' and usable>=20 and max_width>=50 and max_width<1200 and n_cite*1.0/usable<0.10 then 1.0 else 0 end",
+    "prediction": {
+     "slice_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and goal_width>=50",
+     "metric": "top10",
+     "at_least": 0.29,
+     "guard": {
+      "slice_sql": "kind='CITE' and origin='NAMED'",
+      "metric": "top1",
+      "max_drop": 0.03
+     }
+    },
+    "confidence": 0.12,
+    "hypothesis": "Since round 0, NAMED INST kind_nll is +1.6 and NAMED CITE kind_nll is -1.3. Over 871 vs 348 decisions that is a net loss, so the model is overshooting toward CITE in NAMED goals, not making a calibrated trade. The cell worsened even in round 4, when the NAMED draws were natural-mix wide proofs (named_wide_fullmix plus the NAMED repair). My guess: NAMED CITE decisions have very high loss (nll ~8, a rare lemma among thousands of candidates). Their gradients raise the logits of lemmas similar to the right one, and that leaks CITE mass into the INST goals of the same wide NAMED proofs, so even natural-mix NAMED draws push toward CITE. Pool attributes barely shift the kind mix inside NAMED: INST share stays ~0.44-0.49 and CITE ~0.13 across width and INST-share bins, and 5832 of 5900 NAMED proofs cite at least one rare lemma. The one lever I found is the ~270 NAMED proofs whose CITE share is below 10%; I restrict them to max width 50-1200 so goals are wide but memory and speed stay within limits. These give wide-goal NAMED INST and SPLIT decisions in their full-loss context with about half the CITE decisions (~6% vs 13%). That should push spurious CITE mass down in wide NAMED goals, where the slice loses its top10, more than for the helper wide INST in the comparison. Low confidence: (1) the CITE mix shift is small; (2) named_wide_fullmix, a close relative, was judged harmful on a similar slice; (3) every earlier rule aimed at kind choice failed; (4) the witness half of the failure (in-kind rank 2.8 vs 1.5) is not addressed; (5) the slice has been falling ~0.04 per round, so the rule has to reverse a trend; and (6) the pool is small (~270 theorems, maybe slightly fewer after the usable>=20 filter, close to the 200-theorem minimum), so it may overfit or be refused. This is an exploratory test of the CITE-spillover mechanism; I expect it to come out unclear."
+   },
+   "why": "smoke test: 2.76 s per step against 1.43 s in the last round (limit 1.5x)"
+  }
+ ],
+ "dropped": [],
+ "summaries": {
+  "A": "I submitted four weaknesses: three were accepted on the confirm half and one was refused.\n\n**Accepted**\n1. **INST on an older existential** (`kind='INST' and k_from_end>0`, nll). Confirm half: nll 10.4 against 2.8 for other INST, 532 decisions in 114 theorem groups. In helper proofs the model ranks the right witness well among INST moves but gives CITE its top move: about 94% of the time for MEET and 88% for CLASS. NAMED proofs also get a poor rank within INST. On the discover half nll has risen 9.0 → 9.8 → 10.9 over the last two rounds, and top1 has stayed at about 0.05 since round 0. No rule in the plan targets this now.\n2. **NAMED INST on the newest existential in goals of 50+ formulas** (top10, compared with helper INST on the newest existential in goals of the same width). Confirm half: top10 0.26 against 0.60, 539 decisions in 128 theorem groups. The model both picks the wrong kind (CITE) and ranks the witness badly. top10 fell in every width bin since the previous model, so this is where the harmed NAMED INST cell of the kind check comes from. Narrow NAMED goals (under 50 formulas) are fine. The plan only has the generic NAMED repair for this.\n3. **SPLIT on an older conjunction** (`kind='SPLIT' and k_from_end>0`, top1). Confirm half: top1 0.71 against 0.996, 215 decisions in 68 theorem groups. It is mostly a kind-choice failure and is worst when the conjunction is 3+ positions back. Its earlier rule (helper_small_split_beta) was dropped as harmful, so nothing targets it now.\n\n**Refused**\n- **BETA INST on the newest existential**, top1. On the discover half it was well below MEET, ARGS, SUBST and CLASS (0.16 vs about 0.38) at every level of the symbolic baseline. I forgot to pass `compare_sql`, so the check compared it with all other INST decisions, NAMED included. Against that it showed no gap (0.191 vs 0.216). It may still be a real gap relative to other helper origins, but I did not resubmit it.\n\n**Ruled out**\n- **NAMED CITE of rarely cited real lemmas:** the plan's rare_real_cite_small rule already targets it, and its prediction held (effect −0.43 in rank).\n- **Rarely cited schema-instance (synthetic) lemmas:** they are not worse overall.\n- **BETA CITE:** too few decisions (67).\n- **NAMED no-op re-instantiations:** mostly inside slice 1 and too few on their own.\n- **SPLIT on the newest conjunction:** fine everywhere.",
+  "B": "I added no new rule this round. The only one I submitted, named_lowcite_fullmix (confidence 0.12), was refused by the smoke test: 2.76 s per step against 1.43 s last round, over the 1.5x limit. I had no tool calls left to submit a smaller version.\n\n**1. Older-existential INST (all origins):**\n- **Where it fails:** in wide goals (width >= 100, 108 decisions) the ranking within INST is hopeless: in-kind rank about 5.1 and nll 16.6. These look like no-op re-instantiations among a very large set of INST moves. In narrow goals (236 decisions) the INST ranking is fine and the failure is choosing CITE over INST. Top10 there went 0.44 -> 0.47 under untargeted training.\n- **Why no rule:** the only targeted rule tried here, small MEET proofs in round 2 (meet_inst_small), was judged harmful (top1 -0.043 relative). Pool attributes cannot pick out theorems rich in older-existential moves. The proof-shape ratio claim_tree_depth / claim_decisions barely separates them (about 14% older INST vs 18%).\n\n**2. NAMED INST on the newest existential, goals of 50+ formulas:**\n- **Trend:** top10 went 0.32 -> 0.22 over rounds 0-5, worst in rounds 4 and 5. The CITE-heavy rare_real_cite_small rule (round 5) cost about -0.07 relative. Round 4's natural-mix NAMED draws did nothing relative.\n- **Hypothesis:** NAMED kind_nll is +1.6 for INST and -1.3 for CITE since round 0, a net loss over 871 vs 348 decisions, so the model is overshooting toward CITE. My guess is that NAMED CITE decisions have very high loss (rare lemmas) and their gradients leak CITE mass into the INST goals of the same proofs.\n- **Why no rule:** pool attributes barely shift the kind mix inside NAMED. INST share stays about 0.44-0.49 and CITE about 0.13 in every width and INST-share bin. 5832 of 5900 NAMED proofs cite a lemma with min_lemma_freq < 10.\n- **The refused test:** the only lever I found was NAMED proofs with CITE share < 10% (about 270 theorems, max width 50-1200), which roughly halves the CITE share of NAMED draws.\n\n**3. SPLIT on an older conjunction:**\n- **Trend:** top1 rose 0.55 -> 0.76 under untargeted and NAMED-side draws.\n- **Why no rule:** the small-helper rule in round 2 (helper_small_split_beta) was harmful: top10 for 3+ positions back collapsed from 0.75 to 0.35, then recovered. Enriching small proofs seems to reinforce the \"act on the newest formula\" habit, so I left this to general training.\n\n**What is still in place:** the NAMED repair, plus rare_real_cite_small at a halved share of 0.1. I expect the halving to slow the drift toward CITE.\n\n**Ideas for a later round:**\n- A smaller NAMED low-CITE draw restricted to max width < 600, which should fit the speed limit.\n- Low-CITE wide helper proofs (CLASS, DEF_CLASS, about 2,800 theorems with CITE share < 6%) to push down CITE probability in wide goals generally. Its effect would be hard to tell apart from the comparison, because helper INST would gain directly."
+ }
+}

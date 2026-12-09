@@ -1,0 +1,174 @@
+{
+ "weaknesses": {
+  "MEET INST on an old formula (k_from_end >= 3): mass goes to CITE": {
+   "name": "MEET INST on an old formula (k_from_end >= 3): mass goes to CITE",
+   "where_sql": "origin = 'MEET' and kind = 'INST' and k_from_end >= 3",
+   "compare_sql": "origin = 'MEET' and kind = 'INST' and k_from_end < 3",
+   "metric": "kind_nll",
+   "explanation": "MEET old-formula INST: 115 decisions in about 110 theorems. Kind_nll is 4.97 with p_cite 0.61, against 0.016 for MEET recent INST. That slice carries 0.209 of the score, and 0.157 of it is the kind choice alone, which makes it the largest piece of the score we can address. Its static profile (step, goal width, n_exists) looks like recent INST, so the model is reading formula age as a cue for CITE. Since the meet_inst_old_kindfix_keep and helper_inst boost rules were dropped, the slice's kind_nll has gone up again (all old INST: this line's nll went from 5.2 in round 2 to 7.6 now; uniform is 8.8).",
+   "confirm": {
+    "slice": {
+     "decisions": 223,
+     "groups": 59,
+     "value": 5.605190866673812
+    },
+    "rest": {
+     "decisions": 1072,
+     "groups": 108,
+     "value": 0.03582760001632691
+    },
+    "gap": 5.5693632666574855,
+    "gap_ci95": [
+     4.365567786378925,
+     6.364980714104026
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.265534435450097,
+    "comparison": 1.3004527484513015
+   }
+  },
+  "NAMED CITE of a commonly cited lemma (cites_all >= 100): in-kind rank far behind helper lemmas citing the same lemmas": {
+   "name": "NAMED CITE of a commonly cited lemma (cites_all >= 100): in-kind rank far behind helper lemmas citing the same lemmas",
+   "where_sql": "origin = 'NAMED' and kind = 'CITE' and lemma_cites_all >= 100",
+   "compare_sql": "origin not in ('NAMED','MEET') and kind = 'CITE' and lemma_cites_all >= 100",
+   "metric": "rank",
+   "explanation": "NAMED proofs that cite a lemma training proofs cite often (104 decisions, 79 theorems): rank 3.84 and nll 7.9. BETA citing lemmas of the same frequency gets rank about 1.97, and all helper lemmas get 0.97. The symbolic overlap baseline is no better for helper decisions (7.4 vs 7.1), so the gap comes from the model. Training does move this slice. Uniform lines go from rank 6.48 to 4.50 by round 6, and this line got to 4.35 in round 4 while the NAMED/BETA CITE rule was giving it extra draws. Since that rule was dropped it has been flat (4.30, 4.25). The current rare_lemma_cite_inkind rule (cites_all <= 99) does not cover these decisions. NAMED CITE is the fourth largest cell (0.177 of the score).",
+   "confirm": {
+    "slice": {
+     "decisions": 117,
+     "groups": 76,
+     "value": 3.6692328590280248
+    },
+    "rest": {
+     "decisions": 88,
+     "groups": 39,
+     "value": 1.4912825957582456
+    },
+    "gap": 2.1779502632697794,
+    "gap_ci95": [
+     1.5692298131576723,
+     2.7738260702743536
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.6692328590280248,
+    "comparison": 1.4912825957582456
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "meet_inst_old_kindfix_strong": {
+   "s_per_step": 1.6444858900009423,
+   "gpu_peak_gb": 6.27,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 83,
+   "ok": true,
+   "why": null
+  },
+  "named_cite_common_lemma_inkind": {
+   "s_per_step": 1.6577309999993304,
+   "gpu_peak_gb": 6.77,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 80,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Two weaknesses were submitted and both were accepted on the confirm half.\n\n**1. MEET INST on an old formula (k_from_end >= 3), metric kind_nll.**\n- Confirm half: kind_nll 5.61 on 223 decisions, against 0.036 for MEET INST on recent formulas. The gap is +5.57, interval [4.37, 6.37].\n- On the discover half this slice is the largest piece of the score we can address: 0.209 of the score, 0.157 of it from picking the wrong kind. The model puts p_cite of about 0.61 on these decisions.\n- Their static profile (step, goal width, n_exists) looks like the recent-formula INST decisions, so the model seems to read formula age as a cue to cite.\n- Across all old-formula INST, this line's nll has gone back up from 5.2 (round 2) to 7.6, while uniform is at 8.8. The meet_inst_old_kindfix_keep and helper_inst_old_formula_kindfix_boost rules have now been dropped.\n- Earlier checks of rules on old INST were noisy (wide intervals). Stage B should expect that again, and weigh any new adjust=false rule here against the CITE kind_nll in MEET and BETA.\n\n**2. NAMED CITE of a commonly cited lemma (lemma_cites_all >= 100), metric rank.**\n- Confirm half: rank 3.67 on 117 decisions, against 1.49 for helper lemmas outside MEET citing equally common lemmas. The gap is +2.18, interval [1.57, 2.77].\n- Training does move this slice. Uniform goes from rank 6.48 to 4.50 by round 6, and this line reached 4.35 in round 4 while the NAMED/BETA CITE rule gave it extra draws. It has been flat since (4.30, 4.25).\n- The current rare_lemma_cite_inkind rule (cites_all <= 99) does not cover these decisions, and its own check this round was below uniform (-0.154 rank, interval [-0.38, +0.07]).\n- A logit-adjusted rule on NAMED CITE (or a rule for cites_all >= 100) would target this. Because of the round-1 lesson it should use a moderate multiplier: extra CITE draws pull probability toward CITE in INST goals.\n\n**Ruled out:**\n- **MEET INST on recent formulas** (0.265 of the score) is flat at rank about 1.17 and nll about 1.73 under both this line and uniform for all of rounds 0-8. It looks like a floor, probably from witnesses that are equally good.\n- **NAMED INST on recent formulas:** in-kind rank has stayed at about 2.46 every round in every line, and the earlier rule on wide NAMED INST goals found nothing.\n- **BETA INST where the symbolic baseline ranks the human witness first:** the model gets only 35% top1 there, but the examples look like ties between near-identical existential formulas. That is not a clear weakness, and an earlier rule on BETA INST (recent formulas) was unclear twice.\n- **CLASS and BETA old-formula INST, and BETA CITE of rare lemmas:** too few decisions to pass the size check.",
+  "B": "Round-6 plan: two new focus rules and one weakened base rule. The line is ahead of uniform now (selection -0.11, confirm half -0.09), so the plan stays modest.\n\n**New rules:**\n1. **meet_inst_old_kindfix_strong**\n   - Condition: MEET INST with k_from_end >= 3, mult 2.5, adjust=false (not logit-adjusted).\n   - Why: this is the largest addressable piece of the score: 0.209, of which 0.157 is the kind choice (p_cite 0.61).\n   - History: the slice's nll followed the old-INST rule strength. It was 3.5 at about 8x in round 2 and is 6.6 now; uniform is about 7.5 and does not improve through round 8.\n   - It is limited to MEET so the leak toward INST stays out of the NAMED/BETA CITE goals hurt in round 2. MEET CITE and SPLIT kind_nll are near 0, so they have room.\n   - Draws on these decisions go from 4.0% to 7.1%.\n   - Prediction: kind_nll better than uniform by at least 0.5, confidence 0.3 (checks on this slice have been noisy).\n2. **named_cite_common_lemma_inkind**\n   - Condition: NAMED CITE with lemma_cites_all >= 100, mult 2.5, logit-adjusted.\n   - Why: this slice moved fastest when it had extra draws (rounds 3-4). It has been flat since (3.84 now); uniform plateaus at about 4.12.\n   - It adds only about 0.2% CITE draws, so the CITE leak stays small.\n   - Prediction: rank better than uniform by at least 0.15, confidence 0.35.\n\n**Revision:** rare_lemma_cite_inkind weakened from mult 2.0 to 1.414. Its check came out at -0.154 rank against uniform, interval [-0.38, +0.07], so it gained nothing, and its extra CITE draws feed the leak toward CITE that hurts old INST.\n\n**Plan totals:** six focus rules. Planned draws are INST 44.2%, SPLIT 46.0%, CITE 9.8%, which meets every minimum share."
+ },
+ "focus_rules": {
+  "meet_inst_old_kindfix_strong": {
+   "type": "focus",
+   "weakness": "MEET INST on an old formula (k_from_end >= 3): mass goes to CITE",
+   "hypothesis": "MEET old-formula INST puts p_cite of about 0.61 on the wrong kind (kind_nll about 5). That is 0.157 of the score from the kind choice alone, the largest piece we can address. The slice's nll followed the strength of the old-INST rules: 3.5 in round 2 when old helper INST got about 8x adjust=false, then 6.6 now that only inst_old_formula_kindfix at 1.414 is left (uniform 7.5). Plain training does not fix it (uniform kind_nll stays at 5.6-6.2 through round 8). Raising old MEET INST draws to about 3.5x in total, without logit adjustment, should teach the model that an old existential formula in a MEET goal is often the right target. The rule is limited to MEET to keep the CITE-to-INST leak away from NAMED/BETA CITE goals, the cells that were hurt in round 2. MEET CITE kind_nll is 0.002 and MEET SPLIT 0.022, so they have room to absorb some leak. Checks on this slice have been noisy, so my confidence is low.",
+   "condition": {
+    "origin": [
+     "MEET"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('MEET') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 2.5,
+   "prediction": {
+    "slice_sql": "origin in ('MEET') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+    "metric": "kind_nll",
+    "at_least": 0.5
+   },
+   "adjust": false,
+   "confidence": 0.3,
+   "matched_share_before": 0.0398,
+   "plan_draws_by_kind": {
+    "INST": 0.4387,
+    "SPLIT": 0.4565,
+    "CITE": 0.1048
+   },
+   "matched_share_after": 0.0715
+  },
+  "named_cite_common_lemma_inkind": {
+   "type": "focus",
+   "weakness": "NAMED CITE of a commonly cited lemma (cites_all >= 100): in-kind rank far behind helper lemmas citing the same lemmas",
+   "hypothesis": "NAMED proofs that cite common lemmas sit at in-kind rank 3.84, against about 1.5-2 for helper lemmas citing equally common lemmas. The slice moved fastest in rounds 3-4, when the NAMED/BETA CITE rule gave it extra draws (4.90 to 4.00, while uniform went 5.01 to 4.77). It has been flat since that rule was dropped (3.87, 3.84). Uniform plateaus at about 4.12 for rounds 6-8, so plain training adds nothing from here. The rule is logit-adjusted and covers only part of a cell that gets about 1% of draws, so it adds about 0.2% CITE draws: far less than the round-1 x3 CITE leak, and it does not shift the kind prior. Learning which common lemma fits a NAMED goal (the person's choice among frequently used lemmas) should lower in-kind rank over uniform's flat change.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     100.0,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'CITE' and coalesce(lemma_cites_all >= 100, false)",
+   "mult": 2.5,
+   "prediction": {
+    "slice_sql": "origin in ('NAMED') and kind = 'CITE' and coalesce(lemma_cites_all >= 100, false)",
+    "metric": "rank",
+    "at_least": 0.15
+   },
+   "adjust": true,
+   "confidence": 0.35,
+   "matched_share_before": 0.0026,
+   "plan_draws_by_kind": {
+    "INST": 0.4374,
+    "SPLIT": 0.4555,
+    "CITE": 0.1071
+   },
+   "matched_share_after": 0.0051
+  }
+ },
+ "theorem_rules": {}
+}

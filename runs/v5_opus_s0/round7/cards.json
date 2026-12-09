@@ -1,0 +1,153 @@
+{
+ "weaknesses": {
+  "INST on older formulas in wider goals (k_from_end>=3, goal_width>=40): CITE takes the move-kind mass": {
+   "name": "INST on older formulas in wider goals (k_from_end>=3, goal_width>=40): CITE takes the move-kind mass",
+   "where_sql": "kind='INST' and k_from_end>=3 and goal_width>=40",
+   "compare_sql": "kind='INST' and k_from_end<=2 and goal_width>=40",
+   "metric": "kind_nll",
+   "explanation": "219 discover decisions (173 theorems). INST on an older formula (k_from_end is bimodal: 0-2 or >=6) in goals of 40+ formulas gets kind_nll 0.68 (helpers, 21% with p_cite>0.5) and 2.26 (NAMED, 58% with p_cite>0.5), against ~0.01 (helpers) / 0.06-0.58 (NAMED) for INST on the newest formulas in the same goal widths. The slice's nll is 4.0 (helpers) and 9.3 (NAMED), about 0.19 of the 1.25 score while being 4% of decisions. In-kind rank of this slice has been flat since round 4 in this line (2.84 -> 2.73) and the in-kind rules (wide_old_inst_x4) were unclear 4 times, so the move-kind part is the lever left; NAMED still over-predicts CITE on average (p_cite 0.204 vs share 0.149), and the adjust=false NAMED wide rules were effective last round on the same mechanism. Helper CITE in goals >=40 is under-predicted (kind_nll 0.51), so a push should be narrow (older formula + wide) rather than all helper INST.",
+   "confirm": {
+    "slice": {
+     "decisions": 335,
+     "groups": 90,
+     "value": 1.1409503067786597
+    },
+    "rest": {
+     "decisions": 1487,
+     "groups": 135,
+     "value": 0.1347206486603422
+    },
+    "gap": 1.0062296581183174,
+    "gap_ci95": [
+     0.7962185665998402,
+     1.202695920974699
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.979219488132817,
+    "comparison": 1.9318193868013465
+   }
+  },
+  "CITE of rarely cited hand-written lemmas (non-synthetic, lemma_cites_all<=100): which lemma": {
+   "name": "CITE of rarely cited hand-written lemmas (non-synthetic, lemma_cites_all<=100): which lemma",
+   "where_sql": "kind='CITE' and not lemma_synthetic and lemma_cites_all<=100",
+   "compare_sql": "kind='CITE' and (lemma_synthetic or lemma_cites_all>100)",
+   "metric": "rank",
+   "explanation": "128 discover decisions (97 theorems): in-kind rank 3.48 (helpers) and 3.77 (NAMED), top1 12-13%, nll 5.5-6.5, against rank 0.41-2.3 for synthetic or often-cited lemmas. About 0.11 of the 1.25 score (the largest CITE cell; helper hand-written rare alone 0.070, as much as all helper CITE of lemmas cited >2000 times). Unlike INST witness choice (flat in every line since round 0), this cell still moves (rank 3.68 -> 3.48 helpers, 3.98 -> 3.77 NAMED from round 6 to 7), so it is one of the few in-kind cells where more draws can still pay. The kind part is small here (kind_nll 0.13-0.57).",
+   "confirm": {
+    "slice": {
+     "decisions": 193,
+     "groups": 86,
+     "value": 3.543529141059513
+    },
+    "rest": {
+     "decisions": 604,
+     "groups": 136,
+     "value": 1.3960011871294509
+    },
+    "gap": 2.1475279539300622,
+    "gap_ci95": [
+     1.7041769003981744,
+     2.5800393628897966
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.543529141059513,
+    "comparison": 1.3960011871294509
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {},
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 7. Both weaknesses I submitted were accepted on the held-back half.\n\n1) Moves that pick a witness (INST) for an older formula (k_from_end>=3) in goals of 40 or more formulas. The model picks the wrong kind of move: kind_nll 1.14 on the held-back half, against 0.135 for INST on the newest formulas in goals of the same width. The model gives CITE most of the probability: 21% of helper decisions and 58% of NAMED decisions have p_cite>0.5. This is about 4% of decisions but about 0.19 of the 1.25 score. Which formula and witness to pick has been flat since round 4, and the rules aimed at that (wide_old_inst_x4) were unclear four times, so a narrow adjust=false INST push is the lever left. It must stay narrow: helper CITE decisions in goals of 40+ formulas are already under-predicted (kind_nll 0.51; uniform about 0.002 on MEET CITE), so a push on all helper INST would hurt them. NAMED still over-predicts CITE on average (p_cite 0.204 against a share of 0.149).\n\n2) Citing hand-written lemmas that are rarely cited (not synthetic, lemma_cites_all<=100): which lemma. Rank 3.54 on the held-back half, against 1.40 for other citations. About 0.11 of the score; this is the largest CITE cell, and it still moves between rounds (rank down about 0.2 from round 6 to 7, both helpers and NAMED). The general rare_cite rule was dropped this round. A narrower logit-adjusted rule on just these lemmas is worth a try, but helper_handwritten_cite (lemmas cited up to 2,000 times) has been unclear for four rounds, so it may not show an effect beyond what the mined negatives do.\n\nRuled out:\n- Witness choice on INST, the biggest share of the score: helper INST on the newest formulas is about 0.49 of the score. Its rank has been flat in this line and in every uniform seed since round 0 (1.24-1.28). NAMED INST on newest formulas in goals of 200+ formulas is also flat (rank about 3.2), with about 17,000 candidates per goal. Drawing these more will not move them.\n- Helper CITE move-kind choice in goals of 40+ formulas: worse than uniform, but it carries only about 0.013 of the score and pulls against weakness 1.\n- SPLIT: negligible in every origin.\n- Calibration: on average the helpers are now calibrated (mean p_cite about equal to CITE's share); only NAMED still over-predicts CITE.",
+  "B": "Round 8 plan: I kept all five base-plan rules as they are and added two focus rules.\n\n1) named_wide_old_inst_kind_x4 (adjust=false, x4). It targets INST moves on older formulas (k_from_end>=3) in NAMED goals of 40 or more formulas. This is the NAMED half of weakness 1:\n   - kind_nll is 2.26 there, and 58% of these decisions give CITE more than half the probability.\n   - NAMED as a whole still over-predicts CITE (mean p_cite 0.204 against a share of 0.149).\n   - The overshoot check shows p_INST is still 0.133 below INST's share on NAMED goals of 200+ formulas, so there is room to push.\n   - The rules already kept push recent formulas at x4, but older ones only at 1.73, and nothing covers widths 40-199. The same mechanism worked for named_wide_recent_inst_kind_x4 (+0.93 kind_nll).\n   - I left the helpers out on purpose: they are calibrated on average, and their CITE decisions in wide goals are already under-predicted.\n   - Its decisions go from 0.7% to 1.7% of the draws.\n   - Prediction: kind_nll at least 0.2 better, against NAMED INST on newer formulas in goals under 200 formulas. Confidence 0.3.\n\n2) rare_handwritten_cite_x3 (logit-adjusted, x3). It targets CITE of hand-written lemmas cited 100 times or fewer, weakness 2:\n   - This is the largest CITE cell, about 0.11 of the score.\n   - Its rank is still improving in this line (3.87 to 3.66 over the last round), while the uniform lines have stalled (5.03 to 5.00).\n   - Its decisions go from 1.8% to 3.6% of the draws.\n   - Prediction: rank at least 0.15 better, against CITEs of synthetic or often-cited lemmas. Confidence only 0.2: CITE rules of this kind have mostly come out unclear before, because the mined negatives already drive most of the gain.\n\nPlanned draws by kind: INST about 43.6%, SPLIT 45.3%, CITE 11.1%. All three are above the minimums.\n\nI did not add a kind push for the helpers' older-formula INST. Its mass would come from helper CITE in wide goals, which is already worse than uniform, and the earlier old_inst_kind_x2 rule never came out effective.\n\nI also skipped any rule on witness choice for INST on the newest formulas, the biggest share of the score. It has been flat in every line since round 0, so more draws are unlikely to move it.\n\nThe two unclear base-plan rules (wide_old_inst_x4 and helper_handwritten_cite_x3) are already weak and harmless, so I left them for the script to shrink."
+ },
+ "focus_rules": {
+  "named_wide_old_inst_kind_x4": {
+   "type": "focus",
+   "weakness": "INST on older formulas in wider goals (k_from_end>=3, goal_width>=40): CITE takes the move-kind mass",
+   "hypothesis": "NAMED INST on older formulas in goals of 40+ formulas has kind_nll 2.26 with 58% of decisions giving CITE >0.5, while NAMED as a whole still over-predicts CITE (mean p_cite 0.204 vs share 0.149) and on NAMED goals >=200 p_INST is 0.133 below INST's share (overshoot check), so there is room for a kind push. The confirmed NAMED wide rules push k<=2 at x4 but older formulas only at 1.73 and nothing at widths 40-199. Drawing these decisions 4x without logit adjustment teaches the model that INST on old formulas in wide NAMED goals is often right, the same mechanism that made named_wide_recent_inst_kind_x4 effective (+0.93 kind_nll). Restricted to NAMED because helpers are calibrated on average and helper wide CITE is already under-predicted.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     40.0,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 40, false) and coalesce(k_from_end >= 3, false)",
+   "mult": 4.0,
+   "prediction": {
+    "slice_sql": "kind='INST' and origin='NAMED' and k_from_end>=3 and goal_width>=40",
+    "compare_sql": "kind='INST' and origin='NAMED' and k_from_end<=2 and goal_width<200",
+    "metric": "kind_nll",
+    "at_least": 0.2
+   },
+   "adjust": false,
+   "confidence": 0.3,
+   "matched_share_before": 0.0071,
+   "plan_draws_by_kind": {
+    "INST": 0.4438,
+    "SPLIT": 0.4623,
+    "CITE": 0.094
+   },
+   "matched_share_after": 0.0166
+  },
+  "rare_handwritten_cite_x3": {
+   "type": "focus",
+   "weakness": "CITE of rarely cited hand-written lemmas (non-synthetic, lemma_cites_all<=100): which lemma",
+   "hypothesis": "Citations of rarely cited hand-written lemmas are the largest CITE cell (~0.11 of the score, rank 3.54 vs 1.40) and, unlike INST witness choice, still improve each round in this line (3.87 -> 3.66), while the uniform lines have stalled (5.03 -> 5.00 at round 8). Each such lemma is seen in very few proofs, so more examples of exactly these decisions (1.6% of draws under uniform) should teach their names and contexts. Logit-adjusted so the CITE kind prior does not shift; with mined negatives the leak to INST/SPLIT goals should be small, and the NAMED INST kind rule counters it there.",
+   "condition": {
+    "origin": null,
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     100.0
+    ],
+    "lemma_synthetic": false
+   },
+   "condition_sql": "kind = 'CITE' and coalesce(lemma_cites_all <= 100, false) and coalesce(lemma_synthetic = false, false)",
+   "mult": 3.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and not lemma_synthetic and lemma_cites_all<=100",
+    "compare_sql": "kind='CITE' and (lemma_synthetic or lemma_cites_all>100)",
+    "metric": "rank",
+    "at_least": 0.15
+   },
+   "adjust": true,
+   "confidence": 0.2,
+   "matched_share_before": 0.0177,
+   "plan_draws_by_kind": {
+    "INST": 0.4355,
+    "SPLIT": 0.453,
+    "CITE": 0.1114
+   },
+   "matched_share_after": 0.0364
+  }
+ },
+ "theorem_rules": {}
+}

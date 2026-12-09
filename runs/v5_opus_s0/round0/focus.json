@@ -1,0 +1,25 @@
+{
+ "lemma_table": "D:\\Stanford\\Coursework\\CS224V\\project_logic-board-game\\data\\tables\\lemmas.parquet",
+ "rules": [
+  {
+   "name": "rare_cite_x2.5",
+   "mult": 2.5,
+   "adjust": true,
+   "origin": null,
+   "kind": "CITE",
+   "goal_width": [
+    null,
+    null
+   ],
+   "k_from_end": [
+    null,
+    null
+   ],
+   "lemma_cites_all": [
+    null,
+    100.0
+   ],
+   "lemma_synthetic": null
+  }
+ ]
+}

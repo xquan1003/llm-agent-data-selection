@@ -1,0 +1,18 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/v5_m8_pA2/searched.tsv (eval)
+AIFOL_SPLIT: 115 test claims in ZF-AC.AC17_AC1
+policy <local test dir>/ckpt/v5_m8.pt: 31813 lemmas embedded in 2.7 s
+  BETA_be8c39ddf1aa7456_0                            proved 64 expansions, 72 goals, 6.68 s, 9 decisions
+  BETA_75981c825ba14a4b_0                            proved 84 expansions, 98 goals, 7.69 s, 3 decisions
+  BETA_9a44faeef508ad05_0                            proved 0 expansions, 0 goals, 3.34 s, 0 decisions
+  BETA_588c8b4e1729a36b_2                            proved 893 expansions, 935 goals, 41.76 s, 33 decisions
+  BETA_7958b00db960b2a4_2                            proved 0 expansions, 0 goals, 0.01 s, 0 decisions
+  BETA_f9cb5bb51a74c55c_0                            proved 66 expansions, 74 goals, 3.78 s, 9 decisions
+  BETA_8b76049b535d15a1_0                            proved 296 expansions, 330 goals, 15.33 s, 3 decisions
+  BETA_b5b64691134a084c_0                            proved 69 expansions, 75 goals, 3.97 s, 3 decisions
+  BETA_5b545e9c431537c1_0                            proved 35 expansions, 40 goals, 2.04 s, 3 decisions
+  BETA_275f283fa4fa93fc_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_71d4fc065962220c_0                            proved 0 expansions, 0 goals, 0.00 s, 0 decisions
+  BETA_0570d7d737683e72_0                            proved 1 expansions, 1 goals, 0.05 s, 1 decisions
+  BETA_2177fd411c4683bb_0                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+  BETA_190b817add1048a8_1                            proved 1 expansions, 1 goals, 0.04 s, 1 decisions
+ZF-AC.AC17_AC1: 14 of 115 claims proved and checked (14 proved) at 1000 expansions, policy <local test dir>/ckpt/v5_m8.pt, mixed 0.05 uniform, prior 1,0.5,1 (budget 20000, dedup: 15.8 s, {'formulas': 664318, 'stale': 2144}); 0 restate a lemma, not searched; 345.4 s; 6989 batches, 113949 goals ranked, 329.0 s ranking, 2.3 s in the runtime

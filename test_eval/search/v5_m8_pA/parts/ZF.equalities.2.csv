@@ -1,0 +1,10 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.equalities.2,equalities.field_converse,0,0,budget,1000,1138,32.470,0,6435
+ZF.equalities.2,MEET_0ee50bf5d4ab4e94_1_K_N,0,0,budget,1000,1123,32.370,0,7013
+ZF.equalities.2,MEET_33194b9c0625d83f_0_K_N,0,0,budget,1000,1198,32.918,0,7014
+ZF.equalities.2,MEET_33194b9c0625d83f_0_K,0,0,budget,1000,1159,32.919,0,7015
+ZF.equalities.2,MEET_0ee50bf5d4ab4e94_1_K,0,0,budget,1000,1001,32.919,0,7016
+ZF.equalities.2,equalities.Pow_Int_eq,0,0,budget,1000,1157,32.258,0,7017
+ZF.equalities.2,MEET_9ba3a557667dde91_C_K_N,0,0,budget,1000,1115,32.835,0,7059
+ZF.equalities.2,equalities.RepFun_eq_0_iff,0,0,budget,1000,1069,32.895,0,7060
+ZF.equalities.2,equalities.Collect_Collect_eq,0,0,budget,1000,1187,32.402,0,7124

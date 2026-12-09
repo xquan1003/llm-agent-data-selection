@@ -1,0 +1,188 @@
+{
+ "weaknesses": {
+  "Helper (non-MEET) INST on an old formula: mass goes to CITE": {
+   "name": "Helper (non-MEET) INST on an old formula: mass goes to CITE",
+   "where_sql": "origin not in ('NAMED','MEET') and kind = 'INST' and k_from_end >= 3",
+   "compare_sql": "origin not in ('NAMED','MEET') and kind = 'INST' and k_from_end < 3",
+   "metric": "kind_nll",
+   "explanation": "BETA/CLASS/ARGS/SUBST INST acting on a formula 3+ positions back: kind_nll 2.2 (BETA), 4.3 (CLASS), 0.44 (ARGS), 3.5 (SUBST), p_cite 0.43-0.74, against kind_nll 0.03-0.36 for the same origins on recent formulas. The uniform lines leave it there too (BETA+CLASS old kind_nll 3.1 at round 0 and 4.0 at round 8). The MEET-only adjust=false rule at x2.5 fixed the same failure on MEET (effective, +1.86 kind_nll), and the general x1.414 rule was effective as well. These origins have no rule of their own.",
+   "confirm": {
+    "slice": {
+     "decisions": 171,
+     "groups": 47,
+     "value": 2.4631482071436985
+    },
+    "rest": {
+     "decisions": 779,
+     "groups": 70,
+     "value": 0.099344858918356
+    },
+    "gap": 2.3638033482253427,
+    "gap_ci95": [
+     1.8021654985280082,
+     3.0043420124659668
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.1514338519252005,
+    "comparison": 1.3736965503511234
+   }
+  },
+  "NAMED INST in very wide goals (goal_width >= 120): kind mass leaks to CITE, and gets worse with training": {
+   "name": "NAMED INST in very wide goals (goal_width >= 120): kind mass leaks to CITE, and gets worse with training",
+   "where_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end < 3 and goal_width >= 120",
+   "compare_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end < 3 and goal_width < 120",
+   "metric": "kind_nll",
+   "explanation": "NAMED INST on a recent formula, in goals with 120+ formulas: 448 decisions from 108 theorems, kind_nll 0.94 with p_cite 0.36. In narrower NAMED goals kind_nll is 0.07-0.49 (0.21 overall), and helper INST in equally wide goals is at 0.30. Under the uniform lines this slice's kind_nll rises from 0.22 (round 2) to 0.78 (round 7) and 1.03 (round 8), so late training makes the kind choice worse here. It holds most of NAMED INST's kind loss and most of its nll (5.0 vs 2.0-2.9 in narrower goals). The broad named_inst_recent_kindfix rule spreads its draws over all widths and was unclear (-0.205). A rule restricted to goal_width >= 120 (adjust=false) would aim at where the leak actually is.",
+   "confirm": {
+    "slice": {
+     "decisions": 383,
+     "groups": 90,
+     "value": 0.8682960405652443
+    },
+    "rest": {
+     "decisions": 366,
+     "groups": 96,
+     "value": 0.17472412376420765
+    },
+    "gap": 0.6935719168010367,
+    "gap_ci95": [
+     0.5035095690182938,
+     0.8821533746300898
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.817402283929453,
+    "comparison": 1.526934869121506
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "helper_nonmeet_inst_old_kindfix": {
+   "s_per_step": 1.6011679399991408,
+   "gpu_peak_gb": 6.56,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 80,
+   "ok": true,
+   "why": null
+  },
+  "named_inst_wide_recent_kindfix": {
+   "s_per_step": 1.6505612900014968,
+   "gpu_peak_gb": 6.5,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 78,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 7 diagnosis. I submitted two weaknesses, and the confirm half accepted both.\n\n1. Helper INST on an old formula outside MEET (origin not in NAMED/MEET, kind INST, k_from_end >= 3): the model gives the move kind to CITE. On the confirm half kind_nll is 2.46 against 0.10 for recent-formula INST of the same origins (171 decisions, 47 theorem groups, gap +2.36, 95% interval [1.80, 3.00]). On the discover half BETA is at 2.2, CLASS 4.3 and SUBST 3.5, with p_cite around 0.43-0.74. The uniform lines leave this slice at about 3-4 the whole schedule. The MEET-only adjust=false rule at x2.5 fixed the same failure on MEET (effective, +1.86), but these origins have no rule since the helper boost was dropped. Suggested fix: an adjust=false focus rule on BETA, CLASS, ARGS, SUBST and the other non-MEET helper origins with kind INST and k_from_end_min 3, around x2.\n\n2. NAMED INST on a recent formula in very wide goals (goal_width >= 120): kind mass leaks to CITE. On the confirm half kind_nll is 0.87 against 0.18 in narrower NAMED goals (383 decisions, 90 theorem groups, gap +0.69, interval [0.50, 0.88]). On the discover half this slice holds most of NAMED INST's kind loss and nll (448 of 739 recent decisions, nll 5.0). Under the uniform lines its kind_nll rises from 0.22 at round 2 to 1.03 at round 8, so late training makes it worse. Suggested fix: replace or narrow named_inst_recent_kindfix (all widths, unclear at -0.205) to an adjust=false rule with goal_width_min 120.\n\nRuled out or left alone:\n- **BETA INST on recent formulas:** stuck at top1 about 0.2 and rank 1.5 under both this line and the uniform lines. The symbolic baseline (inst_feat_rank = 0) finds the human witness more often than the model (39% vs 21%), but a focus rule cannot use that column. The model's ranks are close misses (3-4) among near-symmetric chains of existential formulas, and the earlier in-kind rule failed twice.\n- **NAMED INST in-kind rank:** flat at about 2.4 under all training.\n- **NAMED old-formula INST:** kind_nll 4.06, already targeted (shrunk rule).\n- **NAMED CITE of common lemmas:** already has a rule (rank +0.255, unclear).\n- **Rare-lemma CITE:** its rule was dropped after it stayed unclear too long.\n- **SPLIT cells:** all fine.\n- **BETA CITE kind_nll:** slightly worse than the uniform lines on the confirm half (0.31 vs 0.15-0.28), but small.",
+  "B": "Round 7 plan: I dropped one rule from the base plan and added two new focus rules. Both new rules aim at the two weaknesses the confirm half accepted.\n\n**Dropped:** named_inst_recent_kindfix. It was unclear twice, and last round's check went the wrong way (-0.205 [-0.60, +0.19] kind_nll). The new card shows that NAMED recent-INST in goals narrower than 120 formulas is already fine (kind_nll 0.17), so its draws there taught nothing about the move kind.\n\n**New rules:**\n1. helper_nonmeet_inst_old_kindfix: INST on an old formula (k_from_end >= 3) in the non-MEET helper origins (BETA, CLASS, ARGS, SUBST and the rest), x2, adjust=false.\n   - Why: kind_nll there is 2.46 against 0.10 on recent formulas, and the uniform lines stay at 3-4 all schedule. The same fix on MEET at x2.5 was effective last round (+1.86).\n   - Forecast: kind_nll at least +0.4 better than uniform, confidence 0.4.\n   - Draws: this slice goes from 4.0% to 6.2% of the draws.\n2. named_inst_wide_recent_kindfix: NAMED INST on a recent formula (k_from_end <= 2) in goals with 120 or more formulas, x2.5, adjust=false.\n   - Why: this is where NAMED INST's kind loss is concentrated, and plain training makes it worse (uniform lines: 0.22 at round 2, 1.03 at round 8).\n   - Forecast: kind_nll at least +0.2 better than uniform, confidence 0.35.\n   - Draws: this slice goes from 1.2% to 1.8% of the draws.\n\n**Kept unchanged:**\n- inst_old_formula_kindfix (confirmed)\n- meet_inst_old_kindfix_strong (confirmed)\n- named_inst_old_kindfix (unclear, already weakened by the script)\n- named_cite_common_lemma_inkind (unclear, +0.255 rank). Its draw footprint is small, and NAMED INST kind_nll is still within the uniform range.\n\n**Planned draws:** INST 46.0%, SPLIT 45.1%, CITE 8.9%, all within the limits. Both rules passed the smoke test (about 6.5 GB of GPU memory, about 1.6 s per step).\n\n**Standing:** this line is ahead of the uniform lines, by 0.146 on the selection score and 0.136 on the diagnosis confirm half. But the confirm-half change over round 7 is not clearly better than uniform (effect -0.045, interval [-0.121, +0.030])."
+ },
+ "focus_rules": {
+  "helper_nonmeet_inst_old_kindfix": {
+   "type": "focus",
+   "weakness": "Helper (non-MEET) INST on an old formula: mass goes to CITE",
+   "hypothesis": "On the confirm half, BETA/CLASS/ARGS/SUBST INST on an old formula has kind_nll 2.46, against 0.10 on recent formulas. The model puts 0.43-0.74 of the probability on CITE because old-formula INST is rare (about 3% of uniform draws) and cites dominate wide goals. The uniform lines leave it at 3-4 the whole schedule. The same adjust=false fix restricted to MEET (x2.5) was effective last round (+1.86). Together with the general x1.414 rule, this draws these decisions about 2.8x as often and teaches the INST prior in exactly these goals. The cost should be small: about 1.6 points of SPLIT draws, and BETA/CLASS CITE kind_nll is low (0.0-0.3).",
+   "condition": {
+    "origin": [
+     "ARGS",
+     "BETA",
+     "CLASS",
+     "DEF_AGREE",
+     "DEF_AXIOM",
+     "DEF_CLASS",
+     "DEF_FUNC",
+     "DEF_LIFT",
+     "DEF_TOTAL",
+     "DEF_UNFOLD",
+     "DEF_UNIQ",
+     "EX",
+     "FUNC",
+     "SUBST",
+     "UNIQ"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('ARGS', 'BETA', 'CLASS', 'DEF_AGREE', 'DEF_AXIOM', 'DEF_CLASS', 'DEF_FUNC', 'DEF_LIFT', 'DEF_TOTAL', 'DEF_UNFOLD', 'DEF_UNIQ', 'EX', 'FUNC', 'SUBST', 'UNIQ') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "origin not in ('NAMED','MEET') and kind = 'INST' and k_from_end >= 3",
+    "metric": "kind_nll",
+    "at_least": 0.4
+   },
+   "adjust": false,
+   "confidence": 0.4,
+   "matched_share_before": 0.0403,
+   "plan_draws_by_kind": {
+    "INST": 0.4554,
+    "SPLIT": 0.4543,
+    "CITE": 0.0903
+   },
+   "matched_share_after": 0.0619
+  },
+  "named_inst_wide_recent_kindfix": {
+   "type": "focus",
+   "weakness": "NAMED INST in very wide goals (goal_width >= 120): kind mass leaks to CITE, and gets worse with training",
+   "hypothesis": "In NAMED goals with 120+ formulas, hundreds of CITE candidates crowd out the few INST moves. Kind_nll is 0.87 on confirm (p_cite 0.36), against 0.17 in narrower NAMED goals, and under the uniform lines it rises from 0.22 to 1.03 over training, so plain training makes it worse. The dropped broad rule spread its x1.414 over all widths. The one round it ran at x2.0 it came closest to effective (+0.48 [-0.04, +1.00]). Putting x2.5 adjust=false only on the wide slice (1.3% of uniform draws, rising to about 3%) puts the INST prior shift where the leak is. NAMED CITE kind_nll is low (0.23), so that cell has little to lose.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     120.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     2.0
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 120, false) and coalesce(k_from_end <= 2, false)",
+   "mult": 2.5,
+   "prediction": {
+    "slice_sql": "origin = 'NAMED' and kind = 'INST' and k_from_end < 3 and goal_width >= 120",
+    "metric": "kind_nll",
+    "at_least": 0.2
+   },
+   "adjust": false,
+   "confidence": 0.35,
+   "matched_share_before": 0.0116,
+   "plan_draws_by_kind": {
+    "INST": 0.4605,
+    "SPLIT": 0.4508,
+    "CITE": 0.0888
+   },
+   "matched_share_after": 0.018
+  }
+ },
+ "theorem_rules": {}
+}

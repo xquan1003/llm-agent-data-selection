@@ -1,0 +1,12 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Order,MEET_291e195c3b5a01c4_2_K_N,0,0,budget,1000,1001,37.657,0,15172
+ZF.Order,MEET_2d412d707559f3bc_1_K_N,0,0,budget,1000,1144,37.658,0,15173
+ZF.Order,MEET_2d412d707559f3bc_1_K,0,0,budget,1000,1100,37.659,0,15174
+ZF.Order,MEET_291e195c3b5a01c4_2_K,0,0,budget,1000,1001,37.660,0,15175
+ZF.Order,MEET_483f2c4a7de88e59_C_K_N,0,0,budget,1000,1001,37.661,0,15176
+ZF.Order,Order.pred_subset_under,0,0,budget,1000,1151,37.661,0,15177
+ZF.Order,MEET_cac28140bc15ba98_C_K_N,0,0,budget,1000,1059,37.662,0,15310
+ZF.Order,Order.trans_on_0,0,0,budget,1000,1079,37.575,0,15311
+ZF.Order,MEET_30a6bdb01588feb6_2_K_N,0,0,budget,1000,1001,37.663,0,15797
+ZF.Order,MEET_b19c018737332f87_4_K_N,0,0,budget,1000,1056,37.663,0,15798
+ZF.Order,Order.ord_iso_restrict_pred,0,0,budget,1000,1019,37.663,0,15801

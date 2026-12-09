@@ -1,0 +1,4 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Coind.Map,BETA_834bd06ab37b0b2a_3,0,0,budget,1000,1031,32.477,0,84721
+ZF-Coind.Map,MEET_c4fb9c773d4a7bf4_1_K_N,0,0,budget,1000,1002,32.478,0,84722
+ZF-Coind.Map,Map.MapQU_lemma,0,0,budget,1000,1007,32.479,0,84726

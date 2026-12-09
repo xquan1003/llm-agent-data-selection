@@ -1,0 +1,6 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.QUniv,MEET_2fb0d9e511ee3f80_1_K_N,0,0,budget,1000,1108,31.990,0,56590
+ZF.QUniv,MEET_3f212c50e958dd17_1_K_N,0,0,budget,1000,1105,31.992,0,56591
+ZF.QUniv,MEET_3f212c50e958dd17_1_K,0,0,budget,1000,1116,31.993,0,56592
+ZF.QUniv,MEET_2fb0d9e511ee3f80_1_K,0,0,budget,1000,1014,31.994,0,56593
+ZF.QUniv,QUniv.quniv_QPair_iff,0,0,budget,1000,1019,31.994,0,56594

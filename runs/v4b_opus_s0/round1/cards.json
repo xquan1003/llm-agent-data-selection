@@ -1,0 +1,111 @@
+{
+ "weaknesses": {
+  "Helper-lemma INST on an old formula (k_from_end >= 3): the model picks CITE": {
+   "name": "Helper-lemma INST on an old formula (k_from_end >= 3): the model picks CITE",
+   "where_sql": "origin <> 'NAMED' and kind = 'INST' and k_from_end >= 3",
+   "compare_sql": "origin <> 'NAMED' and kind = 'INST' and k_from_end between 0 and 2",
+   "metric": "kind_nll",
+   "explanation": "MEET INST decisions on an old formula (115 decisions) make up about 0.21 of the score, 0.155 of it kind_nll (4.9 against 0.13 for MEET INST on a new formula). The model puts about 95% of its mass on CITE in 88 of the 115. Under the uniform lines kind_nll stays near 6 through round 8, so plain training does not fix it. The kindfix rule did move it (slice nll 10.0 to 7.5, against 9.2 for uniform), but it still carries the largest kind error of any slice of helper-lemma theorems. The same holds for BETA, CLASS and ARGS INST on old formulas.",
+   "confirm": {
+    "slice": {
+     "decisions": 394,
+     "groups": 75,
+     "value": 3.8958738869392904
+    },
+    "rest": {
+     "decisions": 1851,
+     "groups": 118,
+     "value": 0.18159899385801626
+    },
+    "gap": 3.7142748930812743,
+    "gap_ci95": [
+     3.090890933830305,
+     4.331417302649213
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.862515724501188,
+    "comparison": 1.3178914744562298
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "helper_inst_old_formula_kindfix_boost": {
+   "s_per_step": 1.7569606500008377,
+   "gpu_peak_gb": 5.03,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 83,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "I submitted one weakness, and the confirm half accepted it: helper-lemma INST on an old formula (origin <> 'NAMED', kind = 'INST', k_from_end >= 3), kind_nll 3.90 against 0.18 for helper INST on newer formulas (k_from_end 0-2). Gap +3.71, 95% interval [3.09, 4.33], 394 decisions from 75 theorem groups.\n\n**Main finding: the model picks CITE when the right move is INST on an old formula.**\n- The MEET part of this slice is only 115 decisions but about 0.21 of the score, 0.155 of it from picking the wrong kind. In 88 of the 115 the model puts about 95% of its mass on CITE.\n- Under the uniform lines kind_nll stays around 6 through round 8, so plain training does not fix it.\n- The kindfix rule from the plan (INST, k_from_end >= 3, x4, not logit-adjusted) did help. On all INST decisions with k_from_end >= 3, nll went from 10.0 to 7.5, against 9.2 for the uniform lines, and median in-kind rank from 106 to 33. Its check still came out unclear because the interval is wide.\n- My suggestion for stage B: keep the rule and possibly strengthen it. Watch the INST cells on newer formulas for side effects.\n\n**What I looked at and set aside:**\n- **NAMED INST on newer formulas (k_from_end 0-2):** kind_nll 0.42 here against 0.18 for the uniform lines at round 1. It is worse later in the proof (0.50 when step_frac >= 0.25, against 0.20 earlier). Under the uniform lines this drifts up to 0.68 by round 8. But it is only about 0.02 of the score; nearly all of the cell's 0.20 is from picking the wrong INST move, not the wrong kind. I did not submit it.\n- **MEET INST on newer formulas:** the largest cell, 0.28 of the score. In-kind rank stays flat around 1.15 and nll around 1.73 under uniform training from round 1 to 8, so it looks stuck. The model already ranks better than the symbolic baseline (inst_feat_rank). Not something sampling can fix.\n- **CITE:**\n  - NAMED CITE ranks badly at every lemma frequency (mean log-rank about 6) and improves slowly under uniform training.\n  - Helper CITE on lemmas cited fewer than 100 times ranks far worse (about 4.5-8) than on frequent ones (1.5). It is too few decisions to pass the 100-decision test, and the round-1 lesson says more CITE draws pull probability away from INST and SPLIT.\n- **eq_refl in MEET:** a single lemma, 25 decisions, about 0.067 of the score. The model ranks it about 3rd (rank_in_kind ~2.9) yet gives it nll 9.7, so it is overconfident in another lemma (probably eq_symm). Rules can't single out one lemma, and lemma_cites_all can't separate eq_refl from eq_symm, so I did not submit it.\n- **Splitting CITE by children or changes_goal** shows no useful difference.",
+  "B": "Next round's plan: the two base kindfix rules stay as they are (INST k_from_end>=3 x4, SPLIT k_from_end>=3 x5, neither logit-adjusted; both came back unclear and the script keeps them one more round). I added one new rule. Planned draws: INST 49%, SPLIT 43%, CITE 7.9%.\n\n**New rule: helper_inst_old_formula_kindfix_boost.** Helper-origin INST with k_from_end >= 3, x2, not logit-adjusted. With the base rule this makes x8 for that cell, and its share of the draws goes from 14.6% to 19.7%. It targets the confirmed weakness: on these decisions the model picks CITE, kind_nll 3.90 against 0.18 on newer formulas.\n- **Why this cell:** it is about 0.2 of the score. Under the uniform lines its kind_nll stays near 5–6 through round 8.\n- **Why push further:** the base rule already helps. Slice nll fell from 8.6 to 6.2, against 8.8 to 8.1 for the uniform lines. It shows no harm on the largest cell, MEET INST on newer formulas: in-kind nll 1.758 against 1.782 for uniform, and kind_nll 0.95 against 1.19.\n- **Why NAMED is left out:** NAMED INST kind_nll (0.575) is already worse than every uniform seed (0.38–0.48).\n- **Prediction:** kind_nll on the weakness slice improves by at least 0.3 more than the uniform lines. Confidence 0.4, because last round's intervals were wide.\n\n**Ideas I rejected:**\n- **More CITE draws:** last attempt's lesson is that they pull probability off INST and SPLIT.\n- **Fewer MEET SPLIT draws:** the cell is already nearly solved, but last attempt's SPLIT x0.3 was harmful, and the freed draws would mostly go to MEET INST on newer formulas, where training has not moved the model.\n- **A NAMED INST kind fix:** about 0.01 of score at stake.\n\n**Risk to watch:**\n- **INST on newer formulas:** because the rule is not adjusted, more weight on old-formula INST may pull the model toward old formulas where a newer one is right. MEET INST on newer formulas is about 0.28 of the score.\n- **CITE when old formulas are present:** its kind_nll could get worse in goals that contain an old existential formula."
+ },
+ "focus_rules": {
+  "helper_inst_old_formula_kindfix_boost": {
+   "type": "focus",
+   "weakness": "Helper-lemma INST on an old formula (k_from_end >= 3): the model picks CITE",
+   "hypothesis": "Confirmed weakness: helper INST on an old formula (k_from_end >= 3) has kind_nll 3.90 vs 0.18 on newer formulas; the model puts ~95% on CITE. Uniform training leaves kind_nll near 5-6 through round 8, while the base kindfix (x4, not adjusted) already cut slice nll 8.6->6.2 (uniform 8.8->8.1) and halved median in-kind rank, without hurting MEET INST on newer formulas (inkind 1.758 vs 1.782 uniform; kind_nll 0.95 vs 1.19). The cell is ~0.2 of the score, so pushing further pays. Doubling it only for helper origins (x8 combined, not adjusted) gives more examples of exactly these goals and teaches the kind prior that an old existential can be the right move; NAMED is left out because NAMED INST kind_nll is already worse than uniform. Draws stay balanced: INST ~52%, SPLIT ~43%, CITE ~8.5%.",
+   "condition": {
+    "origin": [
+     "ARGS",
+     "BETA",
+     "CLASS",
+     "DEF_AGREE",
+     "DEF_AXIOM",
+     "DEF_CLASS",
+     "DEF_FUNC",
+     "DEF_LIFT",
+     "DEF_TOTAL",
+     "DEF_UNFOLD",
+     "DEF_UNIQ",
+     "EX",
+     "FUNC",
+     "MEET",
+     "SUBST",
+     "UNIQ"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('ARGS', 'BETA', 'CLASS', 'DEF_AGREE', 'DEF_AXIOM', 'DEF_CLASS', 'DEF_FUNC', 'DEF_LIFT', 'DEF_TOTAL', 'DEF_UNFOLD', 'DEF_UNIQ', 'EX', 'FUNC', 'MEET', 'SUBST', 'UNIQ') and kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "origin <> 'NAMED' and kind = 'INST' and k_from_end >= 3",
+    "metric": "kind_nll",
+    "at_least": 0.3
+   },
+   "adjust": false,
+   "confidence": 0.4,
+   "matched_share_before": 0.1464,
+   "plan_draws_by_kind": {
+    "INST": 0.4897,
+    "SPLIT": 0.4311,
+    "CITE": 0.0792
+   },
+   "matched_share_after": 0.1967
+  }
+ },
+ "theorem_rules": {}
+}

@@ -1,0 +1,464 @@
+{
+ "model": "claude-opus-5-5",
+ "api_options": {
+  "thinking": {
+   "type": "adaptive",
+   "display": "summarized"
+  },
+  "output_config": {
+   "effort": "high"
+  },
+  "cache_control": {
+   "type": "ephemeral"
+  }
+ },
+ "system": "You are part of an automated training loop for a small neural network (3.2M parameters) that guides proof search in first-order logic over set theory. The network sees a goal (a list of formulas, of which one must be shown) and scores every legal move:\n- INST(k, v): formula k is \"exists x. ...\"; put variable v for x.\n- SPLIT(k): formula k is \"A and B\"; prove the two sides separately.\n- CITE(l): bring in lemma l from the library of the current theory file (often thousands of lemmas).\nTraining shows it decisions taken from human proofs (a goal and the move the human proof made there) and can only afford to see about 1% of the 60 million available decisions. Your job is to help decide WHICH decisions it sees. You cannot change the model, the code or the hyperparameters. You only use the tools you are given. Scripts check everything you submit on data you cannot see, and they, not you, compute every number that is kept.\nTheorems have an `origin`: NAMED is a theorem a person wrote in Isabelle/ZF; the others (MEET, BETA, SUBST, CLASS, ARGS, EX, UNIQ, FUNC, BOX, DEF_*) are helper lemmas the translation to first-order logic generated. The final test counts NAMED theorems, so weaknesses on NAMED theorems matter most. Every theorem lives in a `part` (an Isabelle theory file such as 'ZF.Ordinal') of a `session` (ZF, ZF-Induct, ZF-ex, ZF-AC, ZF-Resid, ZF-Coind, ZF-IMP, IFOL, FOL).\n\nSTAGE A: DIAGNOSE. The current model has just been scored on the diagnosis set: for each sampled decision, the model ranked every legal move of the goal, and a script recorded where the human proof's move landed. Table `diag` has one row per decision of the discover half (the other half is held back for checking you).\nStatic columns of `diag` (known without the model; usable in conditions):\n- part, session, origin: see above. part_depth: the part's place in the dependency order (0 depends on nothing, up to 69).\n- kind: the human move's kind, 'INST', 'SPLIT' or 'CITE'.\n- step: index of the decision in its proof (0 is the first); step_frac: step / trainable decisions of the proof.\n- claim_decisions, claim_tree_depth: size and depth of the whole proof the decision comes from.\n- style ('by', 'apply', 'isar', 'other') and stmt_len (statement length): NAMED theorems only, null otherwise.\n- n_inst, n_split, n_cite: legal moves of each kind in this goal (n_cite is every lemma of the part); n_cand: their sum.\n- goal_width: formulas in the goal; nv: variables in use; n_exists: EXISTS formulas in the goal.\n- children: subgoals the human move left open (0: it closed its branch).\n- changes_goal: false when the human move left the goal and its history exactly as they were (a no-op move).\n- k_from_end: INST/SPLIT only: how many formulas were added after the one the move acts on (0 = the newest); -1 for CITE.\n- v_is_fresh: INST only: the witness is a new variable.\n- inst_closes, inst_closes_w: INST only: literals of the instance that close against the goal (plain and weighted count).\n- inst_feat_rank: INST only: how many INST candidates beat the human one on inst_closes_w (a symbolic baseline); -1 otherwise.\n- lemma_synthetic: CITE only: the lemma is a schema instance the translation generated. lemma_is_def: it is a definition.\n- lemma_cites_part: CITE only: how often training-pool proofs of this part cite the lemma; lemma_cites_all: the same summed over all parts by lemma name (schema instances count in their own part only). Null for other kinds.\n- cite_overlap: CITE only: literal overlap of the lemma with the goal; cite_overlap_rank: lemmas of the part with a larger overlap (a symbolic baseline). Null / -1 for other kinds.\nModel columns (from the current model; NOT usable in conditions): rank (candidates scored above the human move; 0 is best), nll (-ln of the probability given to the human move), rank_in_kind (rank among candidates of the same kind), p_inst, p_split, p_cite (probability mass per move kind), top_kind (kind of the model's first choice), top1 (rank = 0), top10 (rank < 10), prev_rank and prev_rank_in_kind (the same ranks under the previous round's model; null in round 0). The metric `rank` is the mean of ln(1 + rank_in_kind): lower is better, a difference of -0.69 halves the rank, and unlike top1 it moves even where top1 is near 0. The metric `kind_nll` is -ln of the probability the model gives the human move's kind as a whole (p_inst, p_split or p_cite): how well it picks between INST, SPLIT and CITE, apart from which move of that kind it picks. top1, top10 and nll rank the human move against the moves of every kind; rank and rank_in_kind only against moves of its own kind, so they cannot see a model that picks the wrong kind of move.\nOther columns you may look at but not use in conditions: claim (theorem name), row, lemma (lemma name), half, claim_usable.\nTable `lemma`: part, lemma (id), name, synthetic, is_def, cites_part, cites_all.\n\nFind kinds of decisions on which the model is clearly worse than on comparable decisions, described ONLY by static columns, so that the same description can later select training data. Work like an analyst:\n1. Start from move kind and origin, then cut further (candidate counts, goal width, position in the proof, how often the cited lemma occurs in training, whether the move changes the goal, ...).\n2. Compare like with like: a CITE among 60,000 lemmas is harder than one among 500; control for that.\n3. Look at a few concrete decisions with show_examples before you believe a pattern.\n4. Submit with submit_weakness. A script re-tests it on the confirm half and accepts it only if there the slice has at least 100 decisions from at least 20 theorem groups (so aim for about as many on the discover half), and is worse than the comparison (by default: the other decisions of the same move kinds) by at least 0.1 in top1/top10/kind_nll, 0.5 in nll or 0.5 in rank, with a 95% interval (bootstrap over theorem groups) that excludes 0. A refusal is information: do not resubmit small variations of a refused condition.\n5. Use the history. prev_rank shows where the model moved since the last round, and slice_history gives a slice's numbers under every earlier model. The first message lists the rules already in the plan for the next round (the base plan, kept by a script from earlier rounds' checks): a weakness such a rule already targets needs no new rule unless its check shows that it is not working. Look for what the plan does not yet cover.\n6. The first message also has the script's kind check: per origin and move kind, how top1 among all moves and kind_nll changed since the previous round's model (and since the round-0 model). A harmed cell means the model now picks the wrong KIND of move there more often. Describe such a weakness with metric kind_nll or top1, not rank.\nBudget: 25 tool calls in all. Submit your first candidate by call 12 at the latest, then refine. Do not use claim names, and do not submit more than 4 weaknesses. Prefer few, large, well-separated ones. Call finish when done, with a summary of what you found and what you ruled out; it is fine to finish with no weakness.",
+ "tools": [
+  "run_sql",
+  "show_examples",
+  "slice_history",
+  "submit_weakness",
+  "finish"
+ ],
+ "first_message": "Overview of the discover half, computed by a script (per move kind; then hand-written theorems only):\nkind | n | top1 | top10 | median_rank | nll | rank\nCITE | 551 | 0.1525 | 0.4102 | 34 | 7.471 | 3.595\nINST | 2080 | 0.2159 | 0.6091 | 6 | 3.734 | 1.925\nSPLIT | 2458 | 0.9658 | 0.9768 | 0 | 0.2479 | 0.01594\n\nkind | n | top1 | top10 | median_rank | nll | rank\nCITE | 291 | 0.05842 | 0.2543 | 130 | 9.371 | 4.497\nINST | 862 | 0.09861 | 0.3898 | 17 | 4.74 | 2.785\nSPLIT | 795 | 0.9899 | 0.9937 | 0 | 0.07559 | 0.005018\n\nKind check, previous round's model -> this round's (confirm half; top1 among all moves, and kind_nll = -ln P(the move's kind); change = after minus before, 95% interval over theorem groups):\norigin | kind | decisions | top1 change | kind_nll change | harmed\nNAMED | INST | 871 | +0.020 [-0.003, +0.043] | -0.086 [-0.171, -0.006] | no\nNAMED | SPLIT | 861 | -0.001 [-0.005, +0.002] | -0.001 [-0.026, +0.016] | no\nNAMED | CITE | 348 | +0.011 [-0.013, +0.038] | -0.082 [-0.230, +0.057] | no\nhelper | INST | 2245 | +0.006 [-0.005, +0.019] | +0.058 [-0.013, +0.132] | no\nhelper | SPLIT | 2754 | -0.008 [-0.015, -0.002] | +0.122 [+0.072, +0.184] | YES\nhelper | CITE | 449 | -0.060 [-0.112, +0.000] | -0.118 [-0.240, -0.024] | no\n\nKind check, round-0 model -> this round's (confirm half; top1 among all moves, and kind_nll = -ln P(the move's kind); change = after minus before, 95% interval over theorem groups):\norigin | kind | decisions | top1 change | kind_nll change | harmed\nNAMED | INST | 871 | +0.011 [-0.012, +0.040] | +0.088 [-0.045, +0.214] | no\nNAMED | SPLIT | 861 | +0.013 [+0.006, +0.021] | +0.004 [-0.011, +0.023] | no\nNAMED | CITE | 348 | +0.046 [+0.026, +0.068] | -0.719 [-0.992, -0.469] | no\nhelper | INST | 2245 | +0.009 [-0.009, +0.027] | -0.394 [-0.671, -0.162] | no\nhelper | SPLIT | 2754 | -0.008 [-0.013, -0.002] | +0.105 [+0.047, +0.182] | YES\nhelper | CITE | 449 | +0.065 [+0.004, +0.124] | -0.149 [-0.243, -0.070] | no\n\nRepair in the next round's plan: helper (a cell is harmed when top1 fell by at least 0.02 or kind_nll rose by at least 0.1, the interval excluding 0)\n\nThe base plan (rules a script keeps for the next round from earlier rounds' checks):\n- named_cite_sqrt (trial, share 0.100, since round 0, confidence given 0.55): weight_sql \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\", kind_weights None, prediction slice \"kind='CITE' and origin='NAMED'\"; last check: unclear (no clear change: -0.280 [-0.564, -0.004] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0))\n- named_deep_inst (trial, share 0.075, since round 0, confidence given 0.35): weight_sql \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\", kind_weights None, prediction slice \"kind='INST' and k_from_end>0 and origin='NAMED'\"; last check: unclear (no clear change: +0.048 [-0.096, +0.193] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0))\n\nWhat each training run drew, by origin and move kind:\ntraining | NAMED INST | NAMED SPLIT | NAMED CITE | helper INST | helper SPLIT | helper CITE | draws\nround 1 | 19.27% | 15.52% | 5.56% | 24.16% | 30.09% | 5.40% | 63968\nround 2 | 14.23% | 12.11% | 4.38% | 28.14% | 35.06% | 6.07% | 64000\n\nLedger of earlier rounds, and this round's checks:\n[\n {\n  \"round\": 0,\n  \"overview_discover_named\": [\n   {\n    \"kind\": \"CITE\",\n    \"n\": 291,\n    \"top1\": 0.0,\n    \"top10\": 0.041237113402061855,\n    \"median_rank\": 1079.0,\n    \"nll\": 13.177243435915393,\n    \"rank\": 6.519952587139575\n   },\n   {\n    \"kind\": \"INST\",\n    \"n\": 862,\n    \"top1\": 0.08120649651972157,\n    \"top10\": 0.382830626450116,\n    \"median_rank\": 17.0,\n    \"nll\": 4.981334571771998,\n    \"rank\": 2.9974430560947054\n   },\n   {\n    \"kind\": \"SPLIT\",\n    \"n\": 795,\n    \"top1\": 0.9723270440251572,\n    \"top10\": 0.9987421383647799,\n    \"median_rank\": 0.0,\n    \"nll\": 0.09984673314124533,\n    \"rank\": 0.02107335266552839\n   }\n  ],\n  \"weaknesses\": {\n   \"INST on an older existential (not the newest formula)\": {\n    \"where_sql\": \"kind='INST' and k_from_end>0\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 3.155960963310424,\n    \"confirm_gap\": 1.6392041266376032\n   },\n   \"CITE in hand-written (NAMED) theorems\": {\n    \"where_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 6.528891793384942,\n    \"confirm_gap\": 3.5489539891510744\n   },\n   \"INST on newest existential where the symbolic closing-literal baseline misleads\": {\n    \"where_sql\": \"kind='INST' and k_from_end=0 and inst_feat_rank>=100\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 2.8011436342681133,\n    \"confirm_gap\": 1.1937805743461958\n   },\n   \"Helper-lemma CITE of a lemma that is not among the part's very frequent ones\": {\n    \"where_sql\": \"kind='CITE' and origin<>'NAMED' and lemma_cites_part<200\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 3.9645141319072295,\n    \"confirm_gap\": 2.415709131832456\n   }\n  },\n  \"rules\": {\n   \"named_cite_sqrt\": {\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"at_least\": 0.4,\n     \"guard\": {\n      \"slice_sql\": \"kind='CITE' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3\n     }\n    }\n   },\n   \"named_deep_inst\": {\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"at_least\": 0.3,\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3\n     }\n    }\n   }\n  },\n  \"pilots\": {},\n  \"checks_of_the_rules_it_trained_with\": {},\n  \"kind_check_harmed\": null,\n  \"repair_draws_in_its_plan\": null,\n  \"plan_for_the_next_round\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"share\": 0.2,\n    \"since\": 0,\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"confidence\": 0.55,\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"share\": 0.15,\n    \"since\": 0,\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\"\n   }\n  }\n },\n {\n  \"round\": 1,\n  \"overview_discover_named\": [\n   {\n    \"kind\": \"CITE\",\n    \"n\": 291,\n    \"top1\": 0.06872852233676977,\n    \"top10\": 0.2542955326460481,\n    \"median_rank\": 161.0,\n    \"nll\": 8.837024660044928,\n    \"rank\": 4.615757970344748\n   },\n   {\n    \"kind\": \"INST\",\n    \"n\": 862,\n    \"top1\": 0.08932714617169374,\n    \"top10\": 0.37470997679814383,\n    \"median_rank\": 18.0,\n    \"nll\": 4.945952893409817,\n    \"rank\": 2.8228787090128105\n   },\n   {\n    \"kind\": \"SPLIT\",\n    \"n\": 795,\n    \"top1\": 0.9937106918238994,\n    \"top10\": 0.9949685534591195,\n    \"median_rank\": 0.0,\n    \"nll\": 0.058026209417379127,\n    \"rank\": 0.007656320411210449\n   }\n  ],\n  \"weaknesses\": {\n   \"Helper-lemma INST on an older existential: model picks CITE instead of INST\": {\n    \"where_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n    \"metric\": \"nll\",\n    \"confirm_slice\": 7.951003623008728,\n    \"confirm_gap\": 5.171194020207746\n   },\n   \"SPLIT on an older conjunction (not the newest formula)\": {\n    \"where_sql\": \"kind='SPLIT' and k_from_end>0\",\n    \"metric\": \"top1\",\n    \"confirm_slice\": 0.6651162790697674,\n    \"confirm_gap\": -0.32811901504787966\n   },\n   \"NAMED INST on the newest existential: wrong kind and poor top1\": {\n    \"where_sql\": \"kind='INST' and k_from_end=0 and origin='NAMED'\",\n    \"metric\": \"top1\",\n    \"confirm_slice\": 0.10825439783491204,\n    \"confirm_gap\": -0.1349092538268465\n   }\n  },\n  \"rules\": {\n   \"helper_small_split_beta\": {\n    \"weakness\": \"SPLIT on an older conjunction (not the newest formula)\",\n    \"hypothesis\": \"The model learned a recency prior: act on the newest formula, otherwise CITE. Older-conjunction SPLITs are rare under uniform sampling because uniform draws are dominated by huge NAMED/CLASS proofs where only ~4% of SPLITs are on older formulas; in proofs with claim_tree_depth<30 it is ~15%, 30-100 ~6%. The worst cell is BETA (top1 0.43 vs ~0.8 elsewhere), and BETA's older SPLITs are almost all in proofs of depth<100. Drawing small/medium helper proofs (BETA x3, other non-MEET helpers x1, sqrt(n_split); ~33k theorems that uniform has barely sampled, 0.4 decisions each so far) enriches older-SPLIT examples several-fold with the full loss, so the model sees goals where the right move is SPLIT on a non-newest conjunction rather than a CITE, while also keeping the newest-SPLIT/INST/CITE kind choice in place. Untargeted training already moved the slice 0.55->0.68 (discover) in one round, so the slice is movable. NAMED is excluded so the rule is not exposed to the NAMED kind-check repair.\",\n    \"weight_sql\": \"case when origin='BETA' and n_split>0 and tree_depth<100 then 3*sqrt(n_split) when origin not in ('NAMED','BETA','MEET') and n_split>0 and tree_depth<100 then sqrt(n_split) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='SPLIT' and k_from_end>0\",\n     \"metric\": \"top1\",\n     \"at_least\": 0.71,\n     \"guard\": {\n      \"slice_sql\": \"kind='SPLIT' and k_from_end=0 and origin<>'NAMED'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.02\n     }\n    }\n   },\n   \"meet_inst_small\": {\n    \"weakness\": \"Helper-lemma INST on an older existential: model picks CITE instead of INST\",\n    \"hypothesis\": \"Helper older-existential INST decisions are ranked fine among INST moves but lose to CITE (kind_nll ~4.4, top1 ~0.11). Over half of them (115/216 on discover) are in MEET proofs, and 99 of those in proofs with claim_tree_depth<100, where ~17% of MEET INST decisions act on an older existential. MEET has 41k such theorems that uniform sampling has barely touched (0.42 decisions each), because uniform draws are dominated by the large NAMED/CLASS proofs. Drawing them with sqrt(n_inst) weight (full loss, ~40% INST / 52% SPLIT / 9% CITE decisions) multiplies the training examples where the right move is INST on a non-newest formula against competing CITEs, which should shift kind probability toward INST in these goals and raise top1 among all moves. Last round the slice's top1 already doubled (0.056->0.111 discover) with the comparison flat, so it is movable; the risk is that MEET newest INST (in the comparison) gains as much.\",\n    \"weight_sql\": \"case when origin='MEET' and n_inst>0 and tree_depth<100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n     \"metric\": \"top1\",\n     \"at_least\": 0.15,\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and k_from_end=0 and origin='MEET'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.03\n     }\n    }\n   }\n  },\n  \"pilots\": {},\n  \"checks_of_the_rules_it_trained_with\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful_guard\",\n    \"why\": \"the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.174 [+0.045, +0.303]), where this rule's draws are trained with the loss over all moves\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful_guard\",\n    \"why\": \"the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.174 [+0.045, +0.303]), where this rule's draws are trained with the loss over all moves\"\n   }\n  },\n  \"kind_check_harmed\": [\n   \"NAMED INST: kind_nll +0.174 [+0.045, +0.303]\"\n  ],\n  \"repair_draws_in_its_plan\": {\n   \"NAMED\": 0.1\n  },\n  \"plan_for_the_next_round\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"share\": 0.1,\n    \"since\": 0,\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"confidence\": 0.55,\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"share\": 0.075,\n    \"since\": 0,\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\"\n   },\n   \"meet_inst_small\": {\n    \"status\": \"trial\",\n    \"share\": 0.15,\n    \"since\": 1,\n    \"weakness\": \"Helper-lemma INST on an older existential: model picks CITE instead of INST\",\n    \"weight_sql\": \"case when origin='MEET' and n_inst>0 and tree_depth<100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"Helper older-existential INST decisions are ranked fine among INST moves but lose to CITE (kind_nll ~4.4, top1 ~0.11). Over half of them (115/216 on discover) are in MEET proofs, and 99 of those in proofs with claim_tree_depth<100, where ~17% of MEET INST decisions act on an older existential. MEET has 41k such theorems that uniform sampling has barely touched (0.42 decisions each), because uniform draws are dominated by the large NAMED/CLASS proofs. Drawing them with sqrt(n_inst) weight (full loss, ~40% INST / 52% SPLIT / 9% CITE decisions) multiplies the training examples where the right move is INST on a non-newest formula against competing CITEs, which should shift kind probability toward INST in these goals and raise top1 among all moves. Last round the slice's top1 already doubled (0.056->0.111 discover) with the comparison flat, so it is movable; the risk is that MEET newest INST (in the comparison) gains as much.\"\n   },\n   \"helper_small_split_beta\": {\n    \"status\": \"trial\",\n    \"share\": 0.12,\n    \"since\": 1,\n    \"weakness\": \"SPLIT on an older conjunction (not the newest formula)\",\n    \"weight_sql\": \"case when origin='BETA' and n_split>0 and tree_depth<100 then 3*sqrt(n_split) when origin not in ('NAMED','BETA','MEET') and n_split>0 and tree_depth<100 then sqrt(n_split) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='SPLIT' and k_from_end>0\",\n    \"confidence\": 0.4,\n    \"hypothesis\": \"The model learned a recency prior: act on the newest formula, otherwise CITE. Older-conjunction SPLITs are rare under uniform sampling because uniform draws are dominated by huge NAMED/CLASS proofs where only ~4% of SPLITs are on older formulas; in proofs with claim_tree_depth<30 it is ~15%, 30-100 ~6%. The worst cell is BETA (top1 0.43 vs ~0.8 elsewhere), and BETA's older SPLITs are almost all in proofs of depth<100. Drawing small/medium helper proofs (BETA x3, other non-MEET helpers x1, sqrt(n_split); ~33k theorems that uniform has barely sampled, 0.4 decisions each so far) enriches older-SPLIT examples several-fold with the full loss, so the model sees goals where the right move is SPLIT on a non-newest conjunction rather than a CITE, while also keeping the newest-SPLIT/INST/CITE kind choice in place. Untargeted training already moved the slice 0.55->0.68 (discover) in one round, so the slice is movable. NAMED is excluded so the rule is not exposed to the NAMED kind-check repair.\"\n   }\n  }\n },\n {\n  \"check_at_the_start_of_this_round\": {\n   \"rules\": {\n    \"named_cite_sqrt\": {\n     \"status\": \"trial\",\n     \"verdict\": \"unclear\",\n     \"why\": \"no clear change: -0.280 [-0.564, -0.004] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0)\"\n    },\n    \"named_deep_inst\": {\n     \"status\": \"trial\",\n     \"verdict\": \"unclear\",\n     \"why\": \"no clear change: +0.048 [-0.096, +0.193] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0)\"\n    },\n    \"meet_inst_small\": {\n     \"status\": \"trial\",\n     \"verdict\": \"harmful\",\n     \"why\": \"the slice got worse relative to its comparison: -0.043 [-0.083, -0.010] top1\"\n    },\n    \"helper_small_split_beta\": {\n     \"status\": \"trial\",\n     \"verdict\": \"harmful\",\n     \"why\": \"the slice got worse relative to its comparison: -0.082 [-0.154, -0.016] top1\"\n    }\n   },\n   \"carried_over\": [\n    \"named_cite_sqrt: unclear 1 time(s), keeps 0.100 for one more round\",\n    \"named_deep_inst: unclear 1 time(s), keeps 0.075 for one more round\",\n    \"meet_inst_small: dropped, harmful\",\n    \"helper_small_split_beta: dropped, harmful\"\n   ],\n   \"confidence_record\": {\n    \"rules\": 4,\n    \"mean_confidence\": 0.4125,\n    \"effective_share\": 0.0,\n    \"brier\": 0.176875,\n    \"high_confidence\": {\n     \"rules\": 0,\n     \"effective\": 0\n    },\n    \"protection\": true\n   },\n   \"predictions\": {\n    \"named_cite_sqrt\": {\n     \"before\": {\n      \"value\": 4.789088043885981,\n      \"decisions\": 348\n     },\n     \"measured\": {\n      \"value\": 4.711473931817153,\n      \"decisions\": 348\n     },\n     \"held\": false,\n     \"share\": 0.1,\n     \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"predicted_at_least\": 0.4,\n     \"effect\": -0.279907734513252,\n     \"ci95\": [\n      -0.5637781747360857,\n      -0.003768068933614317\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='CITE' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3,\n      \"change\": 0.2022936224444218,\n      \"held\": true\n     }\n    },\n    \"named_deep_inst\": {\n     \"before\": {\n      \"value\": 4.972057102634821,\n      \"decisions\": 132\n     },\n     \"measured\": {\n      \"value\": 4.993778230714024,\n      \"decisions\": 132\n     },\n     \"held\": false,\n     \"share\": 0.075,\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"predicted_at_least\": 0.3,\n     \"effect\": 0.047975644826859586,\n     \"ci95\": [\n      -0.09573340093914827,\n      0.19284388012774387\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3,\n      \"change\": -0.003087999438679869,\n      \"held\": true\n     }\n    },\n    \"meet_inst_small\": {\n     \"before\": {\n      \"decisions\": 400,\n      \"value\": 0.0775\n     },\n     \"measured\": {\n      \"decisions\": 400,\n      \"value\": 0.05\n     },\n     \"held\": false,\n     \"share\": 0.15,\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n     \"metric\": \"top1\",\n     \"predicted_at_least\": 0.15,\n     \"effect\": -0.04296391752577319,\n     \"ci95\": [\n      -0.08259921282057701,\n      -0.010149656370842083\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and k_from_end=0 and origin='MEET'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.03,\n      \"change\": 0.02054154995331466,\n      \"held\": true\n     }\n    },\n    \"helper_small_split_beta\": {\n     \"before\": {\n      \"decisions\": 215,\n      \"value\": 0.6651162790697674\n     },\n     \"measured\": {\n      \"decisions\": 215,\n      \"value\": 0.5813953488372093\n     },\n     \"held\": false,\n     \"share\": 0.12,\n     \"slice_sql\": \"kind='SPLIT' and k_from_end>0\",\n     \"metric\": \"top1\",\n     \"predicted_at_least\": 0.71,\n     \"effect\": -0.08195622435020519,\n     \"ci95\": [\n      -0.1539244228615729,\n      -0.015622885485750146\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='SPLIT' and k_from_end=0 and origin<>'NAMED'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.02,\n      \"change\": -0.0019569471624266144,\n      \"held\": true\n     }\n    }\n   },\n   \"rollback\": false\n  }\n }\n]",
+ "log": [
+  {
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 341,
+    "cache_creation_input_tokens": 14567,
+    "cache_read_input_tokens": 0
+   },
+   "seconds": 4.6,
+   "thinking": "I'm planning the remaining budget of 25 calls and looking for weak spots the base plan doesn't cover. The base plan already handles the named citation case and the named older instruction case, and the repair step covers the helper's split-kind harm. Earlier I spotted gaps: the helper's older instruction, the older split, and the named newest instruction at top-1. I'll start with some queries."
+  },
+  {
+   "turn": 1,
+   "call": 1,
+   "tool": "run_sql",
+   "input": {
+    "query": "select kind, origin='NAMED' as named, (k_from_end>0) as older, count(*) n, count(distinct claim) th, avg(top1) top1, avg(top10) top10, avg(nll) nll, avg(ln(1+rank_in_kind)) rank, avg(case kind when 'INST' then -ln(p_inst) when 'SPLIT' then -ln(p_split) else -ln(p_cite) end) knll from diag group by all order by 1,2,3"
+   },
+   "result": "ERROR: BinderException: Binder Error: No function matches the given name and argument types 'avg(BOOLEAN)'. You might need to add explicit type casts.\n\tCandidate functions:\n\tavg(x DECIMAL) -> DECIMAL\n\tavg(x SMALLINT, /) -> DOUBLE\n\tavg(x INTEGER, /) -> DOUBLE\n\tavg(x BIGINT, /) -> DOUBLE\n\tavg(x HUGEINT, /) -> DOUBLE\n\tavg(x INTERVAL, /) -> INTERVAL\n\tavg(x DOUBLE, /) -> DOUBLE\n\tavg(x TIMESTAMP, /) -> TIMESTAMP\n\tavg(x TIMESTAMP WITH TIME ZONE, /) -> TIMESTAMP WITH TIME ZONE\n\tavg(x TIME, /) -> TIME\n\tavg(x TIME WITH TIME ZONE"
+  },
+  {
+   "turn": 2,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 209,
+    "cache_creation_input_tokens": 678,
+    "cache_read_input_tokens": 14567
+   },
+   "seconds": 2.4
+  },
+  {
+   "turn": 2,
+   "call": 2,
+   "tool": "run_sql",
+   "input": {
+    "query": "select kind, origin='NAMED' as named, (k_from_end>0) as older, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(nll) nll, avg(ln(1+rank_in_kind)) rank, avg(case kind when 'INST' then -ln(p_inst) when 'SPLIT' then -ln(p_split) else -ln(p_cite) end) knll from diag group by all order by 1,2,3"
+   },
+   "result": "kind | named | older | n | th | top1 | top10 | nll | rank | knll\nCITE | False | False | 260 | 245 | 0.2577 | 0.5846 | 5.343 | 2.585 | 0.1008\nCITE | True | False | 291 | 133 | 0.05842 | 0.2543 | 9.371 | 4.497 | 0.4526\nINST | False | False | 1002 | 717 | 0.3503 | 0.8293 | 1.918 | 1.212 | 0.04264\nINST | False | True | 216 | 200 | 0.06019 | 0.463 | 8.141 | 1.801 | 5.116\nINST | True | False | 734 | 162 | 0.1104 | 0.4496 | 3.718 | 2.352 | 0.3578\nINST | True | True | 128 | 82 | 0.03125 | 0.04688 | 10.6 | 5.268 | 3.257\nSPLIT | False | False | 1520 | 897 | 0.9888 | 0.9974 | 0.05679 | 0.005928 | 0.0355\nSPLIT | False | True | 143 | 129 | 0.5874 | 0.6643 | 3.238 | 0.1832 | 2.723\nSPLIT | True | False | 770 | 164 | 0.9987 | 1 | 0.00987 | 0 | 0.009373\nSPLIT | True | True | 25 | 22 | 0.72 | 0.8 | 2.1 | 0.1596 | 1.723"
+  },
+  {
+   "turn": 3,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 455,
+    "cache_creation_input_tokens": 720,
+    "cache_read_input_tokens": 15245
+   },
+   "seconds": 4.3,
+   "thinking": "Checking CITE first: its k_from_end is -1, so it isn't using the older slice. The bigger gap is NAMED's newest INST, where top1 is 0.11 against the helper's 0.35, and rank is 2.35 against 1.21. The base plan already pulls NAMED INST from deep proofs, but its prediction slice is the older one, so the newest cases stay uncovered.\n\nI'm checking which older-slice rules got dropped, including the SPLIT one, which I'm treating as harmful. Next I'll break down NAMED's newest INST cases by n_inst, v_is_fresh, inst_feat_rank, and changes_goal."
+  },
+  {
+   "turn": 3,
+   "call": 3,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, v_is_fresh, changes_goal, case when n_inst<10 then 'a<10' when n_inst<50 then 'b<50' when n_inst<200 then 'c<200' else 'd200+' end ni, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(-ln(p_inst)) knll from diag where kind='INST' and k_from_end=0 group by all order by 1,2,3,4"
+   },
+   "result": "named | v_is_fresh | changes_goal | ni | n | th | top1 | top10 | rank | knll\nFalse | False | True | a<10 | 3 | 3 | 1 | 1 | 0 | 0.03842\nFalse | False | True | b<50 | 71 | 60 | 0.4225 | 1 | 0.6845 | 0.08673\nFalse | False | True | c<200 | 352 | 290 | 0.3324 | 0.9574 | 1.069 | 0.02294\nFalse | False | True | d200+ | 576 | 435 | 0.349 | 0.7292 | 1.371 | 0.04927\nTrue | False | False | b<50 | 2 | 2 | 0.5 | 0.5 | 1.099 | 1.695\nTrue | False | False | c<200 | 1 | 1 | 0 | 1 | 0.6931 | 1.626\nTrue | False | False | d200+ | 1 | 1 | 0 | 0 | 2.89 | 4.075\nTrue | False | True | a<10 | 8 | 5 | 1 | 1 | 0 | 0.005187\nTrue | False | True | b<50 | 24 | 12 | 0.5 | 1 | 0.5749 | 0.2657\nTrue | False | True | c<200 | 68 | 37 | 0.2206 | 0.9706 | 1.085 | 0.05936\nTrue | False | True | d200+ | 630 | 145 | 0.07143 | 0.3651 | 2.592 | 0.3858"
+  },
+  {
+   "turn": 4,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 377,
+    "cache_creation_input_tokens": 953,
+    "cache_read_input_tokens": 15965
+   },
+   "seconds": 3.3,
+   "thinking": "The named newest-instruction group with at least 200 instructions scores worse on both top-1 and rank than the helper group at that size, and the gap persists after controlling for instruction count. Next I'll split the data into finer bins by instruction count, goal width, variable count, and instruction feature rank."
+  },
+  {
+   "turn": 4,
+   "call": 4,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when n_inst<200 then 'a<200' when n_inst<500 then 'b<500' when n_inst<1500 then 'c<1500' else 'd1500+' end ni, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(-ln(p_inst)) knll, avg(nv) nv, avg(goal_width) gw, avg(inst_closes) ic, avg(case when inst_feat_rank=0 then 1 else 0 end) feat0 from diag where kind='INST' and k_from_end=0 group by all order by 1,2"
+   },
+   "result": "named | ni | n | th | top1 | top10 | rank | knll | nv | gw | ic | feat0\nFalse | a<200 | 426 | 341 | 0.3521 | 0.9648 | 0.9977 | 0.03368 | 9.805 | 23.8 | 0.8239 | 0.3568\nFalse | b<500 | 265 | 227 | 0.3321 | 0.7962 | 1.254 | 0.02057 | 16.74 | 42.05 | 0.966 | 0.2075\nFalse | c<1500 | 189 | 154 | 0.3598 | 0.7249 | 1.375 | 0.0192 | 26.33 | 69.12 | 1.063 | 0.2328\nFalse | d1500+ | 122 | 97 | 0.3689 | 0.5902 | 1.62 | 0.1582 | 66.46 | 199.7 | 1.18 | 0.1885\nTrue | a<200 | 103 | 47 | 0.3495 | 0.9709 | 0.8784 | 0.1502 | 7.252 | 20.46 | 0.7282 | 0.3204\nTrue | b<500 | 68 | 35 | 0.2059 | 0.9412 | 1.304 | 0.0419 | 12.13 | 45.97 | 0.6618 | 0.1324\nTrue | c<1500 | 87 | 50 | 0.09195 | 0.5747 | 1.844 | 0.04234 | 21.85 | 77.44 | 0.7241 | 0.1264\nTrue | d1500+ | 476 | 112 | 0.04832 | 0.2437 | 2.914 | 0.5055 | 87.79 | 363.9 | 0.5567 | 0.0105"
+  },
+  {
+   "turn": 5,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 464,
+    "cache_creation_input_tokens": 956,
+    "cache_read_input_tokens": 16918
+   },
+   "seconds": 4.5,
+   "thinking": "I'm seeing that NAMED at depth 1500+ ranks worse than the helper (2.91 vs 1.62) with lower top-1 accuracy, but it also has much wider goal spread and more variants, so I want to control for that. I'll tighten the instance-count bins to 5000+, check what slice_history shows, and look at how much the last training round shifted its rank.\n\nI'm narrowing the comparison to the subset with at least 1500 instances, since that's where the gap is."
+  },
+  {
+   "turn": 5,
+   "call": 5,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when n_inst<1500 then 'a<1500' when n_inst<4000 then 'b<4000' when n_inst<10000 then 'c<10000' else 'd10000+' end ni, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(ln(1+prev_rank_in_kind)) prank, avg(-ln(p_inst)) knll, avg(goal_width) gw, avg(case when inst_feat_rank=0 then 1 else 0 end) feat0, avg(step_frac) sf from diag where kind='INST' and k_from_end=0 group by all order by 1,2"
+   },
+   "result": "named | ni | n | th | top1 | top10 | rank | prank | knll | gw | feat0 | sf\nFalse | a<1500 | 880 | 636 | 0.3477 | 0.8625 | 1.156 | 1.201 | 0.02662 | 39.03 | 0.2852 | 0.4505\nFalse | b<4000 | 68 | 56 | 0.3676 | 0.6324 | 1.56 | 1.648 | 0.002232 | 114.9 | 0.2794 | 0.5695\nFalse | c<10000 | 34 | 31 | 0.3235 | 0.5 | 1.818 | 2.037 | 0.03206 | 199.9 | 0.08824 | 0.6178\nFalse | d10000+ | 20 | 17 | 0.45 | 0.6 | 1.487 | 1.118 | 0.903 | 487.6 | 0.05 | 0.7659\nTrue | a<1500 | 258 | 87 | 0.2248 | 0.8295 | 1.316 | 1.365 | 0.08529 | 46.4 | 0.2054 | 0.4191\nTrue | b<4000 | 79 | 44 | 0.1013 | 0.5316 | 2.06 | 2.185 | 0.09433 | 129.9 | 0.02532 | 0.542\nTrue | c<10000 | 106 | 54 | 0.04717 | 0.3396 | 2.559 | 2.677 | 0.1512 | 213.2 | 0.009434 | 0.501\nTrue | d10000+ | 291 | 79 | 0.03436 | 0.1306 | 3.275 | 3.281 | 0.7461 | 482.4 | 0.006873 | 0.5869"
+  },
+  {
+   "turn": 6,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 693,
+    "cache_creation_input_tokens": 1042,
+    "cache_read_input_tokens": 17874
+   },
+   "seconds": 6.5,
+   "thinking": "I'm comparing NAMED and helper at matching n_inst, and NAMED does worse, especially on top1. The rank gap is clearest in the bins: 2.06 vs 1.56 at b, 2.56 vs 1.82 at c, and 3.28 vs 1.49 at d, where helper has the smaller n. The NAMED newest INST slice with n_inst>=1500 covers 476 instances across 112 theorems, with rank 2.91, against an overall INST rank of 1.925.\n\nI'm checking whether the rank gap still holds when I exclude the older NAMED instances from the comparison. Top1 looks like the stronger signal here, and it clears the threshold. The weakness was already flagged last round, but the named_deep_inst rule targets the same area, so I need to check its effect on this slice before deciding whether a new rule is warranted."
+  },
+  {
+   "turn": 6,
+   "call": 6,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and n_inst>=1500"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 476 | 3.02 | 0.03571 | 0.2437 | 4.425 | 25.5\nround 1 | 476 | 2.965 | 0.05252 | 0.2311 | 4.646 | 29\nround 2 | 476 | 2.914 | 0.04832 | 0.2437 | 4.565 | 23"
+  },
+  {
+   "turn": 6,
+   "call": 7,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end=0 and origin<>'NAMED' and n_inst>=1500"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 122 | 1.573 | 0.3607 | 0.5656 | 2.944 | 4.5\nround 1 | 122 | 1.67 | 0.3607 | 0.541 | 2.401 | 7\nround 2 | 122 | 1.62 | 0.3689 | 0.5902 | 2.513 | 5"
+  },
+  {
+   "turn": 7,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 135,
+    "cache_creation_input_tokens": 1072,
+    "cache_read_input_tokens": 18916
+   },
+   "seconds": 1.9,
+   "thinking": "I'm stuck on this slice, so I'm going back over the examples to work out why it isn't resolving."
+  },
+  {
+   "turn": 7,
+   "call": 8,
+   "tool": "show_examples",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and n_inst>=1500 and rank_in_kind>20",
+    "n": 3
+   },
+   "result": "[NAMED] decision 2887 of a proof in ZF-Induct.Multiset.5; goal has 210 formulas; the model ranked the human move 25 (0 is best) of 96444, nll 4.03\n   0: ¬set(v0)\n   1: ¬set(v1)\n   2: ¬set(v2)\n   3: ∃x0. (∀x1. (¬set(x1) ∨ ((¬elem(x1, x0) ∨ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ snoc(x3, x3, x2, x1))) ∧ (∀x3. (¬ZF_Base.apply(x3) ∨ ∀x4. (¬set(x4) ∨ (∃x5. (set(x\n   ...\n   201: ∃x0. ∃x1. (((¬elem(x1, x0) ∨ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ snoc(x3, x3, x2, x1))) ∧ (¬elem(x2, v34) ∨ ∀x3. (¬set(x3) ∨ (∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc\n   202: ∃x0. (((¬elem(x0, v51) ∨ ∃x1. (set(x1) ∧ (∀x2. (¬set(x2) ∨ (¬zero(x2) ∨ snoc(x2, x2, x1, x0))) ∧ (¬elem(x1, v34) ∨ ∀x2. (¬set(x2) ∨ (∃x3. (set(x3) ∧ (zero(x3) ∧ ¬snoc(x3,\n   203: ((∀x0. (¬set(x0) ∨ (∃x1. (set(x1) ∧ (zero(x1) ∧ ¬snoc(x1, x1, x0, v53))) ∨ (elem(x0, v34) ∧ ∃x1. (set(x1) ∧ (∀x2. (¬set(x2) ∨ (¬zero(x2) ∨ snoc(x2, x2, x0, x1))) ∧ ¬elem(\n   204: ∃x0. ∃x1. ∃x2. (∀x3. (¬set(x3) ∨ (((∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4, x4, x3, x2))) ∨ (elem(x3, x0) ∧ ∃x4. (set(x4) ∧ (∀x5. (¬set(x5) ∨ (¬zero(x5) ∨ snoc(x5, x5, x3, \n   205: ∃x0. ∃x1. (∀x2. (¬set(x2) ∨ (((∃x3. (set(x3) ∧ (zero(x3) ∧ ¬snoc(x3, x3, x2, x1))) ∨ (elem(x2, v34) ∧ ∃x3. (set(x3) ∧ (∀x4. (¬set(x4) ∨ (¬zero(x4) ∨ snoc(x4, x4, x2, x3))\n   206: ∃x0. (∀x1. (¬set(x1) ∨ (((∃x2. (set(x2) ∧ (zero(x2) ∧ ¬snoc(x2, x2, x1, x0))) ∨ (elem(x1, v34) ∧ ∃x2. (set(x2) ∧ (∀x3. (¬set(x3) ∨ (¬zero(x3) ∨ snoc(x3, x3, x1, x2))) ∧ ¬\n   207: ¬set(v54)\n   208: (((∃x0. (set(x0) ∧ (zero(x0) ∧ ¬snoc(x0, x0, v54, v53))) ∨ (elem(v54, v34) ∧ ∃x0. (set(x0) ∧ (∀x1. (¬set(x1) ∨ (¬zero(x1) ∨ snoc(x1, x1, v54, x0))) ∧ ¬elem(x0, v47))))) ∨\n   209: ∃x0. ∃x1. ∃x2. ∃x3. (((∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4, x4, x3, x2))) ∨ ∀x4. (¬set(x4) ∨ (¬zero(x4) ∨ snoc(x4, x4, x3, x2)))) ∧ (∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4\n   human move: INST formula 209 with v34\n\n[NAMED] decision 41 of a proof in ZF-IMP.Com; goal has 75 formulas; the model ranked the human move 31 (0 is best) of 38430, nll 3.85\n   0: ¬function(v0)\n   1: ¬function(v1)\n   2: ¬function(v2)\n   3: ¬function(v3)\n   ...\n   66: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ((pmem(x0, x1, v41) ∧ ∀x2. (¬set(x2) ∨ (∃x3. (set(x3) ∧ (zero(x3) ∧ ¬snoc(x3, x3, x2, x0))) ∨ ∃x3. (∀x4. (¬set(x4) ∨ ∀x5. (¬set(x5) ∨ ((¬p\n   67: ∃x0. (set(x0) ∧ ∃x1. (set(x1) ∧ ((pmem(x0, x1, v42) ∧ ∀x2. (¬set(x2) ∨ (∃x3. (set(x3) ∧ (zero(x3) ∧ ¬snoc(x3, x3, x2, x0))) ∨ ∃x3. (∀x4. (¬set(x4) ∨ ∀x5. (¬set(x5) ∨ ((¬p\n   68: ¬Sum.case(v43, v41, v42)\n   69: ¬set(v44)\n   70: ∃x0. (set(x0) ∧ (zero(x0) ∧ ¬snoc(x0, x0, v33, v44)))\n   71: ¬set(v45)\n   72: ¬pmem(v44, v45, v43)\n   73: eq(v40, v45)\n   74: ∃x0. ∀x1. ∃x2. (set(x2) ∧ ∃x3. (set(x3) ∧ ((pmem(x2, x3, x1) ∧ ∀x4. (¬set(x4) ∨ (∃x5. (set(x5) ∧ (zero(x5) ∧ ¬snoc(x5, x5, x4, x2))) ∨ ∃x5. (set(x5) ∧ (∀x6. (¬set(x6) ∨ (\n   human move: INST formula 74 with v1\n\n[NAMED] decision 832 of a proof in ZF.IntDiv.6; goal has 227 formulas; the model ranked the human move 36 (0 is best) of 86752, nll 4.20\n   0: ¬set(v0)\n   1: ¬set(v1)\n   2: ¬Int.zadd(v2)\n   3: ¬set(v3)\n   ...\n   218: ∃x0. (set(x0) ∧ ∃x1. (((((∀x2. (∃x3. (set(x3) ∧ ((elem(x3, x2) ∧ ∀x4. (¬set(x4) ∨ (∃x5. (set(x5) ∧ (zero(x5) ∧ ¬snoc(x5, x5, x4, x3))) ∨ ∃x5. (set(x5) ∧ (∀x6. (¬set(x6) ∨\n   219: ∃x0. (((((∀x1. (∃x2. (set(x2) ∧ ((elem(x2, x1) ∧ ∀x3. (¬set(x3) ∨ (∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4, x4, x3, x2))) ∨ ∃x4. (set(x4) ∧ (∀x5. (¬set(x5) ∨ (¬zero(x5) ∨ sn\n   220: ∃x0. ∃x1. ∃x2. ∃x3. (((((∀x4. (∃x5. (set(x5) ∧ ((elem(x5, x4) ∧ ∀x6. (¬set(x6) ∨ (∃x7. (set(x7) ∧ (zero(x7) ∧ ¬snoc(x7, x7, x6, x5))) ∨ ∃x7. (set(x7) ∧ (∀x8. (¬set(x8) ∨ \n   221: ∃x0. ∃x1. ∃x2. (((((∀x3. (∃x4. (set(x4) ∧ ((elem(x4, x3) ∧ ∀x5. (¬set(x5) ∨ (∃x6. (set(x6) ∧ (zero(x6) ∧ ¬snoc(x6, x6, x5, x4))) ∨ ∃x6. (set(x6) ∧ (∀x7. (¬set(x7) ∨ (¬zer\n   222: ∃x0. ∃x1. (((((∀x2. (∃x3. (set(x3) ∧ ((elem(x3, x2) ∧ ∀x4. (¬set(x4) ∨ (∃x5. (set(x5) ∧ (zero(x5) ∧ ¬snoc(x5, x5, x4, x3))) ∨ ∃x5. (set(x5) ∧ (∀x6. (¬set(x6) ∨ (¬zero(x6)\n   223: ∃x0. (((((∀x1. (∃x2. (set(x2) ∧ ((elem(x2, x1) ∧ ∀x3. (¬set(x3) ∨ (∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4, x4, x3, x2))) ∨ ∃x4. (set(x4) ∧ (∀x5. (¬set(x5) ∨ (¬zero(x5) ∨ sn\n   224: ((((∀x0. (¬set(x0) ∨ (¬elem(x0, v55) ∨ ∀x1. (¬set(x1) ∨ (∃x2. (set(x2) ∧ (zero(x2) ∧ ¬snoc(x2, x2, x0, x1))) ∨ elem(x1, v60))))) ∧ ∃x0. (set(x0) ∧ (elem(x0, v55) ∧ ∃x1. (\n   225: ∃x0. ∃x1. (((((∀x2. (¬set(x2) ∨ (¬elem(x2, x0) ∨ ∀x3. (¬set(x3) ∨ (∃x4. (set(x4) ∧ (zero(x4) ∧ ¬snoc(x4, x4, x2, x3))) ∨ elem(x3, x1))))) ∧ ∃x2. (set(x2) ∧ (elem(x2, x0) \n   226: ∃x0. (((((∀x1. (¬set(x1) ∨ (¬elem(x1, v55) ∨ ∀x2. (¬set(x2) ∨ (∃x3. (set(x3) ∧ (zero(x3) ∧ ¬snoc(x3, x3, x1, x2))) ∨ elem(x2, x0))))) ∧ ∃x1. (set(x1) ∧ (elem(x1, v55) ∧ ∃\n   human move: INST formula 226 with v60"
+  },
+  {
+   "turn": 8,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 511,
+    "cache_creation_input_tokens": 4169,
+    "cache_read_input_tokens": 19988
+   },
+   "seconds": 5.5,
+   "thinking": "I'm treating the witness as an old variable, v34 out of 54 variables, so the model has to pick the right one from many candidates. Since the count of instances scales with variables times existentials, I want to control for the number of variables and the number of existentials separately. I also want to check whether the newest existential's instance options equal the number of variables.\n\nI'm going to check the helper CITE candidates next, since they rank at 2.59 and the earlier weakness on lemma citations under 200 has no rule covering it yet. The named CITE case is already handled by the named cite rule, so I'll look at helper CITE broken down by origin and lemma frequency."
+  },
+  {
+   "turn": 8,
+   "call": 9,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin, case when lemma_cites_part<20 then 'a<20' when lemma_cites_part<200 then 'b<200' else 'c200+' end lc, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(ln(1+prev_rank_in_kind)) prank, avg(-ln(p_cite)) knll, avg(n_cite) nc from diag where kind='CITE' group by all order by 1,2"
+   },
+   "result": "origin | lc | n | th | top1 | top10 | rank | prank | knll | nc\nARGS | a<20 | 7 | 7 | 0 | 0.2857 | 3.772 | 4.013 | 0.0003985 | 4.894e+04\nARGS | b<200 | 10 | 10 | 0 | 0.7 | 2.349 | 1.718 | 0.01288 | 3.644e+04\nARGS | c200+ | 4 | 4 | 0.25 | 1 | 0.5199 | 0.5199 | 0.0001019 | 2.718e+04\nBETA | a<20 | 45 | 44 | 0 | 0.06667 | 5.873 | 6.784 | 0.3101 | 5.943e+04\nBETA | b<200 | 11 | 10 | 0.1818 | 0.4545 | 2.598 | 2.18 | 0.187 | 4.953e+04\nBETA | c200+ | 11 | 11 | 0 | 0.8182 | 1.578 | 0.6243 | 0.004953 | 6.067e+04\nCLASS | a<20 | 3 | 3 | 0 | 0 | 6.386 | 6.764 | 0.006866 | 5.974e+04\nCLASS | b<200 | 4 | 4 | 0 | 0.25 | 2.693 | 4.64 | 0.8558 | 4.49e+04\nCLASS | c200+ | 6 | 6 | 0.3333 | 0.8333 | 1.127 | 1.998 | 0.6885 | 4.221e+04\nEX | a<20 | 3 | 3 | 0 | 0.3333 | 4.357 | 6.152 | 0.004497 | 8.487e+04\nEX | c200+ | 1 | 1 | 0 | 0 | 2.944 | 5.403 | 0.0002432 | 3.916e+04\nFUNC | c200+ | 3 | 3 | 0.3333 | 1 | 0.6931 | 0.3662 | 0.00015 | 7.984e+04\nMEET | a<20 | 13 | 13 | 0.07692 | 0.1538 | 4.175 | 4.204 | 0.002958 | 6.444e+04\nMEET | b<200 | 28 | 28 | 0.2857 | 0.5 | 2.918 | 2.509 | 0.02486 | 6.028e+04\nMEET | c200+ | 101 | 96 | 0.5149 | 0.8911 | 0.8766 | 0.9448 | 0.006678 | 5.602e+04\nNAMED | a<20 | 159 | 93 | 0.05031 | 0.1384 | 5.221 | 5.42 | 0.4852 | 4.679e+04\nNAMED | b<200 | 101 | 70 | 0.05941 | 0.2871 | 4.058 | 4.027 | 0.4792 | 4.632e+04\nNAMED | c200+ | 31 | 25 | 0.09677 | 0.7419 | 2.217 | 2.411 | 0.1985 | 4.872e+04\nSUBST | a<20 | 7 | 7 | 0 | 0.5714 | 3.502 | 4.018 | 0.101 | 4.651e+04\nSUBST | b<200 | 1 | 1 | 0 | 1 | 1.792 | 0 | 0.009691 | 9.27e+04\nSUBST | c200+ | 1 | 1 | 0 | 1 | 0.6931 | 0 | 0.301 | 6.879e+04\nUNIQ | a<20 | 1 | 1 | 0 | 0 | 3.664 | 4.248 | 0.002186 | 9.29e+04"
+  },
+  {
+   "turn": 9,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 532,
+    "cache_creation_input_tokens": 1777,
+    "cache_read_input_tokens": 24157
+   },
+   "seconds": 5.2,
+   "thinking": "I'm checking the CITE helper with lemma_cites_part under 20, where the count is about 79, which may be too small since I'd want around 100. The broader under-200 count comes to roughly 133, and I'd already flagged this as a weak spot in round 0. Its rank sits near 4.2, but the comparison group includes NAMED CITE at 4.5, which ranks worse, so the default comparison could be misleading.\n\nI'm thinking about whether the comparison should be against helper CITE with lemma counts at or above 200, since the rare-lemma group looks harder and that's probably just a frequency effect. Next I want to see where the helper SPLIT harm sits, looking at older SPLIT by origin and the newest SPLIT before and after."
+  },
+  {
+   "turn": 9,
+   "call": 10,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin, k_from_end>0 older, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(case when prev_rank=0 then 1 else 0 end) ptop1, avg(-ln(p_split)) knll, avg(case when claim_tree_depth<100 then 1 else 0 end) small from diag where kind='SPLIT' and origin<>'NAMED' group by all order by 1,2"
+   },
+   "result": "origin | older | n | th | top1 | ptop1 | knll | small\nARGS | False | 104 | 66 | 1 | 1 | 0.0268 | 0.9519\nARGS | True | 23 | 23 | 0.6522 | 0.8696 | 2.473 | 1\nBETA | False | 333 | 200 | 0.985 | 0.985 | 0.03713 | 0.8168\nBETA | True | 56 | 45 | 0.4643 | 0.4286 | 3.454 | 0.9643\nCLASS | False | 124 | 71 | 0.9435 | 0.9274 | 0.06112 | 0\nCLASS | True | 8 | 8 | 0.875 | 0.875 | 0.6812 | 0\nEX | False | 14 | 9 | 1 | 1 | 0.0008606 | 0.5\nFUNC | False | 12 | 8 | 1 | 1 | 0.0001336 | 0.9167\nMEET | False | 889 | 513 | 0.9944 | 0.9955 | 0.03507 | 0.8763\nMEET | True | 50 | 48 | 0.62 | 0.76 | 2.57 | 0.92\nSUBST | False | 29 | 21 | 1 | 1 | 0.001149 | 0.9655\nSUBST | True | 6 | 5 | 0.8333 | 0.8333 | 0.8561 | 1\nUNIQ | False | 15 | 9 | 1 | 1 | 5.168e-05 | 0.6"
+  },
+  {
+   "turn": 10,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 441,
+    "cache_creation_input_tokens": 1051,
+    "cache_read_input_tokens": 25934
+   },
+   "seconds": 4.3,
+   "thinking": "I'm noting that the older SPLIT helper case (n=143, top-1 0.59) is partly covered by the repair helper, and that the previous rule was harmful, so it's a known weakness. I'll consider whether resubmitting is fine or whether the plan needs a new rule. Next I'm turning to the NAMED instruction with large n_inst, asking what else distinguishes it, and checking whether v_is_fresh is always False here, along with style, step_frac, inst_feat_rank, and n_exists.\n\nI'm now checking whether the problem is simply that nv is large, so I'll compare NAMED against the helper at matched nv by binning the newest INST cases."
+  },
+  {
+   "turn": 10,
+   "call": 11,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when nv<15 then 'a<15' when nv<30 then 'b<30' when nv<60 then 'c<60' else 'd60+' end nvb, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(-ln(p_inst)) knll, avg(n_exists) ne, avg(n_inst/nv) ratio from diag where kind='INST' and k_from_end=0 group by all order by 1,2"
+   },
+   "result": "named | nvb | n | th | top1 | top10 | rank | knll | ne | ratio\nFalse | a<15 | 459 | 347 | 0.3551 | 0.9673 | 0.981 | 0.02877 | 11.18 | 12.37\nFalse | b<30 | 370 | 281 | 0.3378 | 0.7703 | 1.309 | 0.01894 | 22.55 | 23.7\nFalse | c<60 | 116 | 97 | 0.3534 | 0.6207 | 1.577 | 0.02864 | 46.64 | 47.8\nFalse | d60+ | 57 | 47 | 0.386 | 0.5263 | 1.707 | 0.3368 | 132.9 | 134.2\nTrue | a<15 | 166 | 56 | 0.3313 | 0.9759 | 0.9453 | 0.1063 | 22.89 | 25.59\nTrue | b<30 | 123 | 53 | 0.04878 | 0.5854 | 1.934 | 0.0898 | 61.67 | 64.56\nTrue | c<60 | 164 | 63 | 0.04878 | 0.3293 | 2.555 | 0.156 | 138.4 | 141.5\nTrue | d60+ | 281 | 77 | 0.0427 | 0.1495 | 3.248 | 0.7414 | 305.7 | 308.5"
+  },
+  {
+   "turn": 11,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 850,
+    "cache_creation_input_tokens": 899,
+    "cache_read_input_tokens": 26985
+   },
+   "seconds": 8.7,
+   "thinking": "I'm comparing top-1 accuracy for NAMED theorems with nv>=15 against the helper baseline, which sits around 0.35 at the same level, and the gap is large. Within the INST slice where k_from_end is 0, there are 568 such theorems, and I still need to check how the other INST cases score on top-1 for comparison.\n\nChecking whether the top-1 gap holds up: the slice's rank works out to about 2.76 against 1.61 for the other INST cases, a gap of roughly 1.15. The low top-1 may come from the model picking a different INST than the human did, possibly the wrong existential formula or variable. I'll test whether inst_closes separates the hits from the misses within this slice."
+  },
+  {
+   "turn": 11,
+   "call": 12,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, inst_closes>0 cl, case when inst_feat_rank=0 then 'f0' when inst_feat_rank<10 then 'f<10' else 'f10+' end fr, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank from diag where kind='INST' and k_from_end=0 and nv>=15 group by all order by 1,2,3"
+   },
+   "result": "named | cl | fr | n | th | top1 | top10 | rank\nFalse | False | f10+ | 104 | 93 | 0.05769 | 0.4808 | 2.22\nFalse | True | f0 | 119 | 107 | 0.7647 | 0.916 | 0.4743\nFalse | True | f10+ | 157 | 135 | 0.1529 | 0.5924 | 1.905\nFalse | True | f<10 | 163 | 148 | 0.411 | 0.8282 | 1.093\nTrue | False | f10+ | 253 | 93 | 0.007905 | 0.1937 | 3.11\nTrue | True | f0 | 15 | 12 | 0.2 | 0.8 | 1.146\nTrue | True | f10+ | 230 | 105 | 0.02174 | 0.2696 | 2.875\nTrue | True | f<10 | 70 | 49 | 0.2286 | 0.6429 | 1.491"
+  },
+  {
+   "turn": 11,
+   "note_to_model": "You have used 12 of 25 tool calls and submitted no weakness yet. Submit your best candidate now; a refusal still tells you something."
+  },
+  {
+   "turn": 12,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 623,
+    "cache_creation_input_tokens": 1207,
+    "cache_read_input_tokens": 27884
+   },
+   "seconds": 6.4,
+   "thinking": "I'm going to submit the newest named INST version, with nv at 15 or higher, and judge it on rank since that measure is more sensitive than top1. The narrower cut looks stronger than the last round, which was accepted. Rank still compares against the default set, which includes older INST entries, but that comparison is acceptable."
+  },
+  {
+   "turn": 12,
+   "call": 13,
+   "tool": "submit_weakness",
+   "input": {
+    "name": "NAMED INST on the newest existential in goals with many variables (nv>=15)",
+    "where_sql": "kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15",
+    "metric": "rank",
+    "explanation": "On the newest existential, helper proofs keep top1 ~0.35 and rank 1.0-1.7 at every variable count, but NAMED goals with nv>=15 collapse: top1 ~0.045, top10 0.15-0.59, rank ~2.76 vs ~1.6 for the other INST decisions (discover n~568, ~150 theorems). Controlled for nv / n_inst, NAMED is still 0.6-1.5 worse in rank than helper. The model mostly picks the right kind (kind_nll ~0.1-0.15 except nv>=60) but the wrong instance; the witness is almost always an old variable (v_is_fresh false), and the gap persists even where the symbolic closing-literal baseline does well. slice_history shows no movement over three rounds (rank 3.02->2.97->2.91 for n_inst>=1500), so the current plan's named_deep_inst rule is not fixing it."
+   },
+   "result": "ACCEPTED as NAMED INST on the newest existential in goals with many variables (nv>=15). Confirm half: slice 2.457 (545 decisions, 122 theorem groups), comparison 1.608, gap +0.848, 95% interval [0.6685085932549752, 1.0391556472042678]; rank (mean ln(1 + rank_in_kind)) 2.46 against 1.61"
+  },
+  {
+   "turn": 13,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 511,
+    "cache_creation_input_tokens": 764,
+    "cache_read_input_tokens": 29091
+   },
+   "seconds": 4.7,
+   "thinking": "I'm weighing the older INST case at knll 5.1, since the meet_inst_small rule was dropped as harmful but the weakness remains. The older SPLIT case is a similar kind-choice issue. I'm considering a combined metric on kind_nll, using the other decisions of the same move kinds as the comparison baseline, and I'll check the INST numbers first.\n\nI'm checking the combined SPLIT figures next: about 359 cases, with a kind-choice loss near 4.16, which is well above the comparison baseline. It's a known weakness without a rule yet, so I want to see whether it's trending over time in the slice history."
+  },
+  {
+   "turn": 13,
+   "call": 14,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind in ('INST','SPLIT') and k_from_end>0 and origin<>'NAMED'"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 359 | 1.377 | 0.2841 | 0.649 | 5.868 | 5\nround 1 | 359 | 1.221 | 0.3287 | 0.61 | 5.243 | 5\nround 2 | 359 | 1.156 | 0.2702 | 0.5432 | 6.188 | 7"
+  },
+  {
+   "turn": 13,
+   "call": 15,
+   "tool": "run_sql",
+   "input": {
+    "query": "select kind, top_kind, count(*) n, avg(top1::int) top1, avg(case kind when 'INST' then -ln(p_inst) else -ln(p_split) end) knll, avg(case when claim_tree_depth<100 then 1 else 0 end) small, avg(goal_width) gw, avg(k_from_end) kfe from diag where kind in ('INST','SPLIT') and k_from_end>0 and origin<>'NAMED' group by all order by 1,2"
+   },
+   "result": "kind | top_kind | n | top1 | knll | small | gw | kfe\nINST | CITE | 166 | 0 | 6.497 | 0.7831 | 59.66 | 31.23\nINST | INST | 49 | 0.2653 | 0.5194 | 0.6531 | 109.8 | 53.12\nINST | SPLIT | 1 | 0 | 1.09 | 0 | 948 | 158\nSPLIT | CITE | 46 | 0 | 7.228 | 1 | 23.7 | 9.717\nSPLIT | INST | 7 | 0 | 3.838 | 0.4286 | 81.43 | 33.29\nSPLIT | SPLIT | 90 | 0.9333 | 0.3337 | 0.8889 | 51.82 | 2.856"
+  },
+  {
+   "turn": 14,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 467,
+    "cache_creation_input_tokens": 994,
+    "cache_read_input_tokens": 29855
+   },
+   "seconds": 4.8,
+   "thinking": "The model keeps choosing CITE when the helper has to act on an older formula, and that is getting worse, with top-1 down from 0.33 to 0.27 and the NLL going up. The next round's plan already includes a repair for helper decisions, which should cover kind choice in general, but this weakness looks specific enough to need its own check. I'm going to look at the conditions around CITE, perhaps cases where n_split is zero.\n\nI'm now trying to characterize the helper decisions where an older instruction is the move, checking how often that happens and whether k_from_end alone predicts it. I'm also going to see whether a small goal_width matters, by breaking the older-instruction cases down by k_from_end bin and goal_width."
+  },
+  {
+   "turn": 14,
+   "call": 16,
+   "tool": "run_sql",
+   "input": {
+    "query": "select kind, case when k_from_end<=2 then 'a<=2' when k_from_end<=10 then 'b<=10' else 'c>10' end kb, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(case when prev_rank=0 then 1 else 0 end) ptop1, avg(case kind when 'INST' then -ln(p_inst) else -ln(p_split) end) knll, avg(p_cite) pc from diag where kind in ('INST','SPLIT') and k_from_end>0 and origin<>'NAMED' group by all order by 1,2"
+   },
+   "result": "kind | kb | n | th | top1 | ptop1 | knll | pc\nINST | b<=10 | 50 | 47 | 0.06 | 0.2 | 5.496 | 0.7125\nINST | c>10 | 166 | 158 | 0.06024 | 0.08434 | 5.002 | 0.8127\nSPLIT | a<=2 | 73 | 70 | 0.9178 | 0.863 | 0.3702 | 0.09073\nSPLIT | b<=10 | 47 | 41 | 0.2553 | 0.4681 | 5.08 | 0.7476\nSPLIT | c>10 | 23 | 23 | 0.2174 | 0.3913 | 5.374 | 0.7231"
+  },
+  {
+   "turn": 15,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 551,
+    "cache_creation_input_tokens": 717,
+    "cache_read_input_tokens": 30849
+   },
+   "seconds": 5.4,
+   "thinking": "The helper decisions on formulas with k_from_end of at least 3 are weak: n=286, knll around 5.1, and top1 around 0.09, worse than last round's 0.15+. I'll submit with the kind_nll metric and use the other INST/SPLIT decisions as the comparison default."
+  },
+  {
+   "turn": 15,
+   "call": 17,
+   "tool": "submit_weakness",
+   "input": {
+    "name": "Helper INST/SPLIT on a formula 3+ positions back: model picks CITE instead",
+    "where_sql": "kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED'",
+    "metric": "top1",
+    "explanation": "In helper proofs, when the human move acts on an existential or conjunction at least 3 formulas back, the model puts ~75-80% of its mass on CITE (kind_nll ~5.1, top1 ~0.09 among all moves; discover n=286, ~270 theorems), whereas older-by-1-2 SPLITs are fine (top1 0.92) and newest-formula INST/SPLIT have top1 0.35/0.99. Last round's model did better on the same decisions (top1 ~0.08-0.47 by cell, all higher), so the slice is getting worse; the rules that targeted it (meet_inst_small, helper_small_split_beta) were dropped as harmful, so nothing in the current plan aims at it beyond the generic helper repair."
+   },
+   "result": "ACCEPTED as Helper INST/SPLIT on a formula 3+ positions back: model picks CITE instead. Confirm half: slice 0.093 (503 decisions, 83 theorem groups), comparison 0.664, gap -0.571, 95% interval [-0.6063501549187917, -0.5287036867036381]; rank (mean ln(1 + rank_in_kind)) 1.70 against 0.75"
+  },
+  {
+   "turn": 16,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 397,
+    "cache_creation_input_tokens": 697,
+    "cache_read_input_tokens": 31566
+   },
+   "seconds": 4.1,
+   "thinking": "I'm going back over the NAMED older INST case, which is already covered by named_deep_inst but still unclear, and noting that NAMED CITE is covered too. I'm wondering whether to check how the NAMED CITE kind is chosen from its goal properties, since its knll is 0.45, or to look at NAMED CITE's knll directly to see where the model gets its signal.\n\nI'm checking what NAMED CITE's knll is tied to, whether it's the goal width or the number of existing items, to see where the model's choice of CITE comes from."
+  },
+  {
+   "turn": 16,
+   "call": 18,
+   "tool": "run_sql",
+   "input": {
+    "query": "select origin='NAMED' named, case when n_inst=0 then 'a0' when n_inst<200 then 'b<200' when n_inst<2000 then 'c<2000' else 'd2000+' end ni, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(-ln(p_cite)) knll, avg(ln(1+rank_in_kind)) rank, avg(cite_overlap_rank) cor from diag where kind='CITE' group by all order by 1,2"
+   },
+   "result": "named | ni | n | th | top1 | top10 | knll | rank | cor\nFalse | b<200 | 148 | 143 | 0.223 | 0.5338 | 0.04517 | 2.708 | 1.379e+04\nFalse | c<2000 | 96 | 89 | 0.2917 | 0.6667 | 0.1296 | 2.395 | 1.119e+04\nFalse | d2000+ | 16 | 16 | 0.375 | 0.5625 | 0.4431 | 2.587 | 6260\nTrue | a0 | 2 | 2 | 0 | 0 | 0 | 5.572 | 8\nTrue | b<200 | 62 | 33 | 0.09677 | 0.1935 | 0.5549 | 4.834 | 9360\nTrue | c<2000 | 81 | 49 | 0.06173 | 0.2963 | 0.6453 | 4.263 | 9730\nTrue | d2000+ | 146 | 78 | 0.0411 | 0.2603 | 0.3084 | 4.47 | 1.335e+04"
+  },
+  {
+   "turn": 17,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 447,
+    "cache_creation_input_tokens": 752,
+    "cache_read_input_tokens": 32263
+   },
+   "seconds": 5.1,
+   "thinking": "I've covered the named citation and split checks, and the style dimension is the one left to look at. The newest named instruction cases with fewer than 15 versions look fine. I'm also wondering whether the older instruction group, with 128 cases and a rank of 5.27, needs a closer look, since its rule isn't clear yet. One possible angle is the subset where the goal doesn't change, the no-op re-instantiations.\n\nI'm checking the named-instruction cases by session and part depth next, since the older instruction group's rank is weak and resubmitting that same weakness would only duplicate an accepted rule."
+  },
+  {
+   "turn": 17,
+   "call": 19,
+   "tool": "run_sql",
+   "input": {
+    "query": "select session, kind, count(*) n, count(distinct claim) th, avg(top1::int) top1, avg(top10::int) top10, avg(ln(1+rank_in_kind)) rank, avg(nv) nv from diag where origin='NAMED' and kind in ('INST','CITE') group by all having count(*)>=20 order by 2,1"
+   },
+   "result": "session | kind | n | th | top1 | top10 | rank | nv\nZF | CITE | 134 | 62 | 0.06716 | 0.306 | 3.983 | 61.33\nZF-AC | CITE | 21 | 12 | 0.04762 | 0.1905 | 4.429 | 36.62\nZF-Induct | CITE | 67 | 26 | 0.0597 | 0.2239 | 4.968 | 36.7\nZF | INST | 455 | 78 | 0.09231 | 0.3363 | 2.907 | 66.55\nZF-AC | INST | 60 | 12 | 0.03333 | 0.45 | 2.703 | 31.37\nZF-Coind | INST | 31 | 7 | 0 | 0.03226 | 4.193 | 164.1\nZF-IMP | INST | 25 | 6 | 0.16 | 0.72 | 1.653 | 28.84\nZF-Induct | INST | 123 | 29 | 0.1626 | 0.4959 | 2.484 | 49.53\nZF-Resid | INST | 59 | 12 | 0.0678 | 0.3559 | 2.75 | 50.42\nZF-ex | INST | 94 | 16 | 0.04255 | 0.4255 | 2.899 | 71.91"
+  },
+  {
+   "turn": 18,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 337,
+    "cache_creation_input_tokens": 899,
+    "cache_read_input_tokens": 33015
+   },
+   "seconds": 4.0,
+   "thinking": "Two results are already accepted, so nothing new there. I'm considering a CITE helper weakness: rare lemmas versus frequent ones, which is basically a frequency effect and was a round 0 weakness the plan doesn't cover. I could split the submission by lemma_cites_part, under 200 for the helper and 200 or more for the compare.\n\nI'm estimating about 133 for the discover count, with ranks around 4.2 versus 0.95, so the gap is large. Still, I'm not sure the helper CITE change is worth it, since the final test counts NAMED and the helper matters less. I'd be fine with submitting fewer, and I'll check slice_history to see whether it's actually moving."
+  },
+  {
+   "turn": 18,
+   "call": 20,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin<>'NAMED' and lemma_cites_part<200"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 133 | 4.927 | 0.06015 | 0.1729 | 9.939 | 171\nround 1 | 133 | 4.429 | 0.1203 | 0.2481 | 8.82 | 82\nround 2 | 133 | 4.148 | 0.08271 | 0.3008 | 8.178 | 71"
+  },
+  {
+   "turn": 19,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1034,
+    "cache_creation_input_tokens": 501,
+    "cache_read_input_tokens": 33914
+   },
+   "seconds": 9.9,
+   "thinking": "The improvement is slow, and I'm treating it as a lemma-frequency effect, which matters less, so I'll set it aside and wrap up. I want one last comparison: newer named-institution cases with nv>=15 against older named-split cases, though with only 25 items it won't carry much weight."
+  },
+  {
+   "turn": 19,
+   "call": 21,
+   "tool": "finish",
+   "input": {
+    "summary": "Two weaknesses were submitted and both were accepted on the confirm half.\n\n1. **INST on the newest existential in hand-written (NAMED) theorems, goals with 15 or more variables** (`kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15`, metric rank).\n   - Confirm half: rank 2.46 against 1.61 for the other INST decisions (gap +0.85, 95% interval [0.67, 1.04]; 545 decisions, 122 theorem groups).\n   - The gap holds at the same variable count: helper proofs keep top1 about 0.35 at every variable count, while NAMED drops to about 0.045.\n   - The model mostly picks the right kind of move but the wrong instance; the witness is almost always a variable already in use.\n   - It has barely moved over three rounds (rank 3.02 → 2.97 → 2.91 where there are at least 1500 INST moves). That suggests the plan's `named_deep_inst` rule is not helping these newest-formula decisions, though that rule's own check only covers the older ones.\n\n2. **Helper INST/SPLIT on a formula 3 or more positions back** (`kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED'`, metric top1).\n   - Confirm half: top1 0.093 against 0.664 (gap -0.57, 95% interval [-0.61, -0.53]; 503 decisions, 83 theorem groups).\n   - The model puts about 75–80% of its probability on CITE here (kind_nll about 5). SPLITs on a formula only 1–2 back are fine (top1 0.92).\n   - It got worse since the previous round's model, and both rules that targeted it (`meet_inst_small`, `helper_small_split_beta`) were dropped as harmful. Only the general helper repair in the plan touches it.\n\nRuled out or left alone:\n- **CITE in NAMED theorems:** worse at every count of INST moves, but `named_cite_sqrt` already targets it.\n- **NAMED INST on an older existential:** already targeted by `named_deep_inst`. Its check was unclear rather than failed, so I didn't submit a variation.\n- **NAMED SPLIT:** fine. The only weak part, SPLIT on an older formula, has just 25 decisions.\n- **Helper CITE of rarely cited lemmas (cited fewer than 200 times in the part):** clearly worse, but it is mostly an effect of how often the lemma occurs. It is slowly improving without help (rank 4.93 → 4.15) and it is helper-only, so I didn't submit it.\n- **Breakdown by session:** no separate pattern beyond the ones above."
+   },
+   "result": "stage ended"
+  }
+ ],
+ "usage": {
+  "requests": 19,
+  "input_tokens": 42,
+  "output_tokens": 9375,
+  "cache_creation_input_tokens": 34415,
+  "cache_read_input_tokens": 444986
+ },
+ "cost_usd": 0.4487,
+ "tool_calls": 21,
+ "error": null,
+ "seconds": 97.6
+}

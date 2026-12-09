@@ -1,0 +1,120 @@
+{
+ "weaknesses": {
+  "NAMED INST in wide goals (goal_width>=200): CITE takes the mass, worse since the helper CITE kind push": {
+   "name": "NAMED INST in wide goals (goal_width>=200): CITE takes the mass, worse since the helper CITE kind push",
+   "where_sql": "kind='INST' and origin='NAMED' and goal_width>=200",
+   "compare_sql": "kind='INST' and origin='NAMED' and goal_width<200",
+   "metric": "kind_nll",
+   "explanation": "On NAMED goals of width >=200 the model gives CITE 0.358 of the mass where only 14.6% of decisions are CITEs, and INST 0.282 against a 49.9% share; 26% of INST/SPLIT decisions there have p_cite>0.5. NAMED INST at width>=200 (411 decisions, 90 theorems) has kind_nll 1.58 against ~0.23 at width 60-200 and ~0.02 under 20; nll 6.41, rising from 5.14 (round 3) to 5.77 to 6.41 while in-kind rank stayed flat (3.53-3.58), i.e. the loss is all move-kind. Helper goals are calibrated at every width (p_cite 0.06-0.10 vs share 0.02-0.10). The rise coincides with helper_wide_cite_kind_x2 (adjust=false CITE push on helper goals of width>=40), which likely leaks to NAMED wide goals; named_wide_inst_kind_x3 has not compensated (its check: slice kind_nll +0.656). Worst part: k_from_end>=3 (kind_nll 3.4-4.0, p_cite 0.84).",
+   "confirm": {
+    "slice": {
+     "decisions": 325,
+     "groups": 74,
+     "value": 1.5586645673998252
+    },
+    "rest": {
+     "decisions": 546,
+     "groups": 124,
+     "value": 0.1925984952530819
+    },
+    "gap": 1.3660660721467432,
+    "gap_ci95": [
+     1.08047443485993,
+     1.623775215538008
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.2704705739930864,
+    "comparison": 1.9944913644645894
+   }
+  },
+  "CITE of hand-written lemmas outside the most-cited (non-synthetic, lemma_cites_all<=2000): which lemma, stalled": {
+   "name": "CITE of hand-written lemmas outside the most-cited (non-synthetic, lemma_cites_all<=2000): which lemma, stalled",
+   "where_sql": "kind='CITE' and not lemma_synthetic and lemma_cites_all<=2000",
+   "compare_sql": "kind='CITE' and not (not lemma_synthetic and lemma_cites_all<=2000)",
+   "metric": "rank",
+   "explanation": "Hand-written lemmas cited <=2000 times (NAMED and helper alike; 180 decisions) are at rank 4.07 (median rank 66, nll 6.6, top1 9%) against 0.55-2.7 for frequently cited and synthetic lemmas. They carry most of the per-decision cost of NAMED CITE and BETA CITE (BETA rare hand-written: nll 6.75 against 2.76 for its frequent lemmas). This line improved them fast in rounds 0-4 (6.75 -> 4.06, ahead of uniform 5.3), but the slice stalled in round 5 (4.063 -> 4.065) while uniform lines still gain ~0.2-0.3 per round, so the gap may close by round 8.",
+   "confirm": {
+    "slice": {
+     "decisions": 299,
+     "groups": 110,
+     "value": 3.495975925417852
+    },
+    "rest": {
+     "decisions": 498,
+     "groups": 125,
+     "value": 1.440582735808964
+    },
+    "gap": 2.055393189608888,
+    "gap_ci95": [
+     1.6436228601636438,
+     2.4416273138898386
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.495975925417852,
+    "comparison": 1.440582735808964
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "named_wide_theorems": {
+   "s_per_step": 1.9250107900006697,
+   "gpu_peak_gb": 4.12,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 97,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 5 diagnosis. The line is well ahead of uniform (1.325 against 1.893). Helper move-kind choice is now calibrated at every goal width: mean p_cite is 0.06-0.10 against a CITE share of 0.02-0.10, and MEET, BETA and OTHER INST have kind_nll between 0.01 and 0.09. Most of what is left of the score is choosing inside a kind: which witness for INST, which lemma for CITE.\n\nWeaknesses submitted (both accepted):\n1. NAMED INST at goal_width>=200, kind_nll. On the confirm half it is 1.56 against 0.19 for NAMED INST in narrower goals (interval [1.08, 1.62]). On NAMED goals of width >=200, CITE gets 0.358 of the mass where only 14.6% of the moves are CITEs, and INST gets 0.282 where its share is 49.9%. 26% of the INST/SPLIT decisions there have p_cite>0.5. The slice's nll rose from 5.14 to 6.41 between rounds 3 and 5 while the rank inside INST stayed flat, so the loss is in the kind choice. The rise began in the round both helper_wide_cite_kind_x2 (adjust=false CITE push, helper goals of width >=40) and named_wide_inst_kind_x3 started. That points to the helper CITE push leaking into wide NAMED goals, but I have not tested it. named_wide_inst_kind_x3 at x3 has not made up for it (its check: slice kind_nll +0.656). The worst part is k_from_end>=3, with kind_nll 3.4-4.0 and p_cite 0.84. Stage B should weigh weakening helper_wide_cite_kind_x2 against the NAMED push.\n2. CITE of hand-written lemmas cited <=2000 times (NAMED and helper), rank. On the confirm half it is 3.50 against 1.44 for other CITEs (interval [1.64, 2.44]). This line brought it from 6.75 to 4.06 by round 4, then it stalled in round 5 (4.063 to 4.065). The uniform lines still gain about 0.2-0.3 per round and reach 4.95 by round 8. Most of the per-decision cost of NAMED CITE and BETA CITE is here (BETA rare hand-written lemmas: nll 6.75).\n\nRuled out:\n- Which witness to pick on INST (MEET/BETA/NAMED with k_from_end=0, the largest score cells): it does not move under any line's training. For MEET INST where inst_feat_rank>=5, rank stays about 1.79 in every round of this line and of uniform. The model's rank follows the symbolic inst_feat_rank, and the hard cases are witnesses that close nothing. Sampling has nothing to work on here.\n- Helper INST kind choice: already solved.\n- BETA rare CITE and CLASS INST with k_from_end>=10: they look weak, but the slices are too small (about 30 decisions) to confirm.\n- Helper CITE kind_nll: higher than uniform (MEET CITE 0.35 against 0.003), but this is the other side of a calibration that pays off heavily on helper INST, so I did not report it as a weakness.",
+  "B": "Round 5 plan: I added one theorem rule and changed no base rules.\n\nAdded rule named_wide_theorems: 7% of draws go to NAMED theorems whose goals reach width 200 or more, weighted by each theorem's INST share. Draws by move kind with it: INST 43.9%, SPLIT 44.7%, CITE 11.4%. Smoke test passed (4.1 GB, 1.9 s per step).\n- Why: named_theorems_x3 was dropped this round, so NAMED draws would fall from about 12% to about 6%. On wide NAMED goals the model gives CITE 0.36 of the probability where only 14.6% of the moves are CITEs.\n- Plain training makes this worse, not better: the uniform lines' kind_nll on this slice rises from 0.6 to 2.0 by round 8, and ours stands at about the uniform level (nll 6.41 against 6.28).\n- More wide NAMED INST decisions give named_wide_inst_kind_x3 more examples to push against CITE.\n- Prediction: kind_nll on NAMED INST at width >=200, against NAMED INST below width 200, improves by at least 0.15. Confidence 0.2, because last round's heavy NAMED draws did not stop the slice from getting worse.\n\nBase rules kept as they are:\n- helper_wide_cite_kind_x2 is the only rule confirmed effective (+0.38 kind_nll), and the script has already weakened it for overshoot. The card suggests it leaks into wide NAMED goals, but the evidence is weak: the slice's nll was already rising from round 3 to 4, before the rule existed, and the uniform lines get worse there too.\n- wide_old_inst_x4 and helper_handwritten_cite_x3 had unclear checks and are already being weakened automatically.\n- All 6 focus slots are full, and no new focus rule was worth giving up a slot.\n\nWeakness 2 (CITE of rarely cited hand-written lemmas) gets no new rule. The focus rule aimed at it did not help for two rounds (+0.17, then -0.07), and the uniform lines are only projected to reach rank 4.95 by round 8, against our 4.06 now.\n\nEverything left to gain is small: the remaining move-kind losses are worth about 0.01-0.05 of the score, and choosing inside a kind has not responded to sampling. So the plan is mostly about not risking the line's lead of about 0.5-0.6 over the uniform lines."
+ },
+ "focus_rules": {},
+ "theorem_rules": {
+  "named_wide_theorems": {
+   "weakness": "NAMED INST in wide goals (goal_width>=200): CITE takes the mass, worse since the helper CITE kind push",
+   "hypothesis": "named_theorems_x3 was dropped, so NAMED draws fall from ~12% of draws to the uniform ~6%. Wide NAMED goals are where the model gives CITE 0.36 of the mass against a 14.6% share, and uniform training makes this worse over the schedule (uniform kind_nll on the slice 0.6 -> 2.0 by round 8). The only training signal that pushes lemma mass down at these goals is INST/SPLIT decisions in these goals, where the mined and random lemmas are negatives. named_wide_inst_kind_x3 (adjust=false) multiplies only the draws a theorem already gets, so drawing more INST-heavy NAMED theorems with goals of width >=200 (weighted by INST share) gives that rule more examples to work with. This should improve kind_nll on wide NAMED INST relative to narrower NAMED INST. Confidence is low: last round NAMED INST draws were high and the slice still got worse.",
+   "weight_sql": "case when origin='NAMED' and max_width>=200 and n_inst>0 then n_inst*1.0/greatest(usable,1) else 0.0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "kind='INST' and origin='NAMED' and goal_width>=200",
+    "compare_sql": "kind='INST' and origin='NAMED' and goal_width<200",
+    "metric": "kind_nll",
+    "at_least": 0.15
+   },
+   "confidence": 0.2,
+   "pool": {
+    "claims_with_weight": 3303,
+    "effective_claims": 3283,
+    "largest_claim_share": 0.0004304423688405643,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.4789,
+     "SPLIT": 0.3883,
+     "CITE": 0.1328
+    },
+    "named_draws_by_kind": {
+     "INST": 0.4789,
+     "SPLIT": 0.3883,
+     "CITE": 0.1328
+    }
+   },
+   "type": "theorem",
+   "share": 0.07,
+   "plan_draws_by_kind": {
+    "INST": 0.4391,
+    "SPLIT": 0.4472,
+    "CITE": 0.1137
+   }
+  }
+ }
+}

@@ -1,0 +1,9 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Bool,UNIQ_6de4337b12c71fd7,0,0,budget,1000,1003,22.811,0,3581
+ZF.Bool,EX_6de4337b12c71fd7,0,0,budget,1000,1023,22.812,0,3582
+ZF.Bool,Bool.bool_EX,0,0,budget,1000,1003,22.813,0,3583
+ZF.Bool,MEET_0eb6d5fbe361ff61_C_K_N,0,0,budget,1000,1112,22.620,0,3895
+ZF.Bool,Bool.not_0,0,0,budget,1000,1119,22.447,0,3896
+ZF.Bool,MEET_20e10749cf2e174c_2_K_N,0,0,budget,1000,1049,22.596,0,4036
+ZF.Bool,MEET_88747fc00f9d486d_C_K_N,0,0,budget,1000,1098,22.813,0,4038
+ZF.Bool,Bool.or_commute,0,0,budget,1000,1113,22.448,0,4039

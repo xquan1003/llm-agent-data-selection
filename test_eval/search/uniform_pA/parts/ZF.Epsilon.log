@@ -1,0 +1,4 @@
+AIFOL_SPLIT: 2625 held-out claims from ~/research/cs224v-logic-board-game/Hao-agent-loop/test_1126/search/uniform_pA/searched.tsv (eval)
+AIFOL_SPLIT: 26 test claims in ZF.Epsilon
+  BETA_f6063524b5467f0a_2                            proved 10 expansions, 10 goals, 0.14 s, 1 decisions
+ZF.Epsilon: 1 of 24 claims proved and checked (1 proved) at 1000 expansions, policy uniform, prior 2,1,2 (budget 20000, dedup: 3.0 s, {'formulas': 115197, 'stale': 470}); 2 restate a lemma, not searched; 30.5 s; 3003 batches, 23043 goals ranked, 19.4 s ranking, 6.7 s in the runtime

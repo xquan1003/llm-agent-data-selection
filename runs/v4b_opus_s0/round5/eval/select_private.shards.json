@@ -1,0 +1,144 @@
+{
+ "procs": 2,
+ "shards": 8,
+ "decisions": 11273,
+ "min_free_gb": 10.33011245727539,
+ "min_commit_gb": 16.912975311279297,
+ "peak_gpu_gb": 8.091796875,
+ "peak_running": 2,
+ "events": [
+  "0s 11273 decisions in 8 shards, at most 2 at once"
+ ],
+ "seconds": 704,
+ "limit_at_end": 2,
+ "per_shard": [
+  {
+   "k": 0,
+   "decisions": 1457,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 0,
+     "seconds": 151,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 6.729259490966797,
+   "peak_rss_gb": 4.426567077636719,
+   "parts": 7
+  },
+  {
+   "k": 1,
+   "decisions": 1455,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 20,
+     "seconds": 171,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 7.5290069580078125,
+   "peak_rss_gb": 4.207122802734375,
+   "parts": 7
+  },
+  {
+   "k": 2,
+   "decisions": 1455,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 151,
+     "seconds": 141,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 7.481884002685547,
+   "peak_rss_gb": 4.126354217529297,
+   "parts": 7
+  },
+  {
+   "k": 3,
+   "decisions": 1413,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 191,
+     "seconds": 284,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 6.692893981933594,
+   "peak_rss_gb": 3.6972923278808594,
+   "parts": 5
+  },
+  {
+   "k": 4,
+   "decisions": 1394,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 292,
+     "seconds": 155,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 7.393821716308594,
+   "peak_rss_gb": 3.895854949951172,
+   "parts": 6
+  },
+  {
+   "k": 5,
+   "decisions": 1368,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 447,
+     "seconds": 121,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 6.863628387451172,
+   "peak_rss_gb": 4.015087127685547,
+   "parts": 6
+  },
+  {
+   "k": 6,
+   "decisions": 1366,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 475,
+     "seconds": 167,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 7.95758056640625,
+   "peak_rss_gb": 4.076911926269531,
+   "parts": 6
+  },
+  {
+   "k": 7,
+   "decisions": 1365,
+   "tries": [
+    {
+     "batch": 16,
+     "start": 567,
+     "seconds": 135,
+     "ok": true,
+     "why": ""
+    }
+   ],
+   "peak_private_gb": 7.670429229736328,
+   "peak_rss_gb": 4.783161163330078,
+   "parts": 6
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Induct.Multiset,MEET_97d4c4f517a6ed47_0_K_N,0,0,budget,1000,1012,34.099,0,81692
+ZF-Induct.Multiset,MEET_d09d6bdccbebc67c_C_K_N,0,0,budget,1000,1150,34.030,0,81694
+ZF-Induct.Multiset,Multiset.multiset_iff_Mult_mset_of,0,0,budget,1000,1042,34.147,0,81695

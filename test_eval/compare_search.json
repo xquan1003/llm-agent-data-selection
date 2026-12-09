@@ -1,0 +1,249 @@
+{
+ "counts": {
+  "ours:v5_m8": {
+   "all": 140,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "119 / 579",
+   "MEET": "13 / 1236"
+  },
+  "team:u0_r0": {
+   "all": 128,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "116 / 579",
+   "MEET": "11 / 1236"
+  },
+  "team:u2_r8": {
+   "all": 126,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "114 / 579",
+   "MEET": "10 / 1236"
+  },
+  "team:u0_r8": {
+   "all": 108,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "96 / 579",
+   "MEET": "10 / 1236"
+  },
+  "team:u1_r8": {
+   "all": 108,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "95 / 579",
+   "MEET": "12 / 1236"
+  },
+  "team:v4b_m4": {
+   "all": 109,
+   "searched": 2539,
+   "NAMED": "0 / 250",
+   "BETA": "99 / 579",
+   "MEET": "10 / 1236"
+  },
+  "team:v4b_m8": {
+   "all": 95,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "84 / 579",
+   "MEET": "10 / 1236"
+  },
+  "team:v3_m8": {
+   "all": 94,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "84 / 579",
+   "MEET": "8 / 1236"
+  },
+  "team:uniform": {
+   "all": 75,
+   "searched": 2539,
+   "NAMED": "1 / 250",
+   "BETA": "64 / 579",
+   "MEET": "10 / 1236"
+  }
+ },
+ "pairs": {
+  "ours:v5_m8 vs team:u0_r0": {
+   "only_a": 26,
+   "only_b": 14,
+   "p": 0.0807
+  },
+  "ours:v5_m8 vs team:u2_r8": {
+   "only_a": 29,
+   "only_b": 15,
+   "p": 0.0488
+  },
+  "ours:v5_m8 vs team:u0_r8": {
+   "only_a": 39,
+   "only_b": 7,
+   "p": 0.0
+  },
+  "ours:v5_m8 vs team:u1_r8": {
+   "only_a": 43,
+   "only_b": 11,
+   "p": 0.0
+  },
+  "ours:v5_m8 vs team:v4b_m4": {
+   "only_a": 33,
+   "only_b": 2,
+   "p": 0.0
+  },
+  "ours:v5_m8 vs team:v4b_m8": {
+   "only_a": 45,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "ours:v5_m8 vs team:v3_m8": {
+   "only_a": 48,
+   "only_b": 2,
+   "p": 0.0
+  },
+  "ours:v5_m8 vs team:uniform": {
+   "only_a": 65,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:u0_r0 vs team:u2_r8": {
+   "only_a": 13,
+   "only_b": 11,
+   "p": 0.8388
+  },
+  "team:u0_r0 vs team:u0_r8": {
+   "only_a": 31,
+   "only_b": 11,
+   "p": 0.0029
+  },
+  "team:u0_r0 vs team:u1_r8": {
+   "only_a": 30,
+   "only_b": 10,
+   "p": 0.0022
+  },
+  "team:u0_r0 vs team:v4b_m4": {
+   "only_a": 28,
+   "only_b": 9,
+   "p": 0.0026
+  },
+  "team:u0_r0 vs team:v4b_m8": {
+   "only_a": 40,
+   "only_b": 7,
+   "p": 0.0
+  },
+  "team:u0_r0 vs team:v3_m8": {
+   "only_a": 38,
+   "only_b": 4,
+   "p": 0.0
+  },
+  "team:u0_r0 vs team:uniform": {
+   "only_a": 53,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:u2_r8 vs team:u0_r8": {
+   "only_a": 33,
+   "only_b": 15,
+   "p": 0.0133
+  },
+  "team:u2_r8 vs team:u1_r8": {
+   "only_a": 30,
+   "only_b": 12,
+   "p": 0.0079
+  },
+  "team:u2_r8 vs team:v4b_m4": {
+   "only_a": 25,
+   "only_b": 8,
+   "p": 0.0046
+  },
+  "team:u2_r8 vs team:v4b_m8": {
+   "only_a": 37,
+   "only_b": 6,
+   "p": 0.0
+  },
+  "team:u2_r8 vs team:v3_m8": {
+   "only_a": 37,
+   "only_b": 5,
+   "p": 0.0
+  },
+  "team:u2_r8 vs team:uniform": {
+   "only_a": 51,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:u0_r8 vs team:u1_r8": {
+   "only_a": 15,
+   "only_b": 15,
+   "p": 1.0
+  },
+  "team:u0_r8 vs team:v4b_m4": {
+   "only_a": 19,
+   "only_b": 20,
+   "p": 1.0
+  },
+  "team:u0_r8 vs team:v4b_m8": {
+   "only_a": 22,
+   "only_b": 9,
+   "p": 0.0294
+  },
+  "team:u0_r8 vs team:v3_m8": {
+   "only_a": 21,
+   "only_b": 7,
+   "p": 0.0125
+  },
+  "team:u0_r8 vs team:uniform": {
+   "only_a": 33,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:u1_r8 vs team:v4b_m4": {
+   "only_a": 17,
+   "only_b": 18,
+   "p": 1.0
+  },
+  "team:u1_r8 vs team:v4b_m8": {
+   "only_a": 27,
+   "only_b": 14,
+   "p": 0.0596
+  },
+  "team:u1_r8 vs team:v3_m8": {
+   "only_a": 27,
+   "only_b": 13,
+   "p": 0.0385
+  },
+  "team:u1_r8 vs team:uniform": {
+   "only_a": 33,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:v4b_m4 vs team:v4b_m8": {
+   "only_a": 21,
+   "only_b": 7,
+   "p": 0.0125
+  },
+  "team:v4b_m4 vs team:v3_m8": {
+   "only_a": 28,
+   "only_b": 13,
+   "p": 0.0275
+  },
+  "team:v4b_m4 vs team:uniform": {
+   "only_a": 35,
+   "only_b": 1,
+   "p": 0.0
+  },
+  "team:v4b_m8 vs team:v3_m8": {
+   "only_a": 16,
+   "only_b": 15,
+   "p": 1.0
+  },
+  "team:v4b_m8 vs team:uniform": {
+   "only_a": 20,
+   "only_b": 0,
+   "p": 0.0
+  },
+  "team:v3_m8 vs team:uniform": {
+   "only_a": 24,
+   "only_b": 5,
+   "p": 0.0005
+  }
+ }
+}

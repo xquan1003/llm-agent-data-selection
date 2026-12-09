@@ -1,0 +1,4 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-Coind.Values,Values.Val_ValEnv.free_iffs.1,0,0,budget,1000,1096,29.356,0,89576
+ZF-Coind.Values,Values.Val_ValEnv.free_iffs.2,0,0,budget,1000,1032,29.301,0,89579
+ZF-Coind.Values,Values.Val_ValEnv.free_iffs.3,0,0,budget,1000,1056,29.390,0,89582

@@ -1,0 +1,240 @@
+{
+ "model": "claude-opus-5-5",
+ "api_options": {
+  "thinking": {
+   "type": "adaptive",
+   "display": "summarized"
+  },
+  "output_config": {
+   "effort": "high"
+  },
+  "cache_control": {
+   "type": "ephemeral"
+  }
+ },
+ "system": "You are part of an automated training loop for a small neural network (3.2M parameters) that guides proof search in first-order logic over set theory. The network sees a goal (a list of formulas, of which one must be shown) and scores every legal move:\n- INST(k, v): formula k is \"exists x. ...\"; put variable v for x.\n- SPLIT(k): formula k is \"A and B\"; prove the two sides separately.\n- CITE(l): bring in lemma l from the library of the current theory file (often thousands of lemmas).\nTraining shows it decisions taken from proofs (a goal and the move the proof made there): 2,000 steps of 32 decisions per round, one learning-rate schedule over 9 rounds (18,000 steps), about 1% of the 60 million decisions. Your job is to decide WHICH decisions it sees. You cannot change the model, the code or the hyperparameters.\nTheorems have an `origin`: NAMED is a theorem a person wrote in Isabelle/ZF; the others (MEET, BETA, CLASS, SUBST, ARGS, EX, UNIQ, FUNC, DEF_*) are helper lemmas the translation generated. Every theorem lives in a `part` (a theory file such as 'ZF.Ordinal').\n\nTHE GOAL. The model is tested on held-out theorems with two numbers: the score (for each theorem, the mean over its sampled decisions of nll = -ln of the probability the model gives the proof's move; then the mean over theorems; lower is better) and top1 (the share of decisions where the proof's move is the model's first choice). The baseline is the teammate's uniform sampling (every theorem equally likely, then one of its decisions), run three times (seeds s0, s1, s2; s0 started from the same model as this line). This line has to end clearly better than those uniform lines at the same round. The score counts every theorem once, so it is mostly made of helper lemmas (MEET alone is about half of the theorems) and mostly of INST decisions; the first message shows the score broken down by origin group and move kind, for this line's model and for the uniform lines.\n\nWHAT YOU CAN CHANGE (two kinds of rules, both kept from round to round by a script while its checks allow):\n1. Focus rules choose decisions INSIDE the drawn theorems. A focus rule is a condition on the decision and a multiplier mult (0.2 to 5): decisions whose proof move matches are drawn mult times as often as the theorem's other decisions (the theorem itself is drawn as often as before). Conditions: origin (list), kind (INST/SPLIT/CITE), goal_width, k_from_end (INST/SPLIT only), lemma_cites_all and lemma_synthetic (CITE only); numeric conditions are given as <column>_min and <column>_max (inclusive; leave out an open end). The trainer then adds ln(mult) to the score of every candidate move that matches the rule before the softmax (logit adjustment). The effect: the model sees mult times as many examples of those moves, but the sampling itself does not teach it that such moves are mult times as often right. That does NOT make a rule free of side effects: see the lessons below (learning more about one kind of move also moves the choice between kinds). With adjust = false a focus rule is left out of the logit adjustment: its decisions are drawn mult times as often AND the model learns that such moves are more often right. That deliberately shifts the choice between move kinds; use it only to correct a measured kind bias (a cell whose kind_nll is worse than the uniform lines'), and expect the other kinds to pay for it. A rule on origin or goal_width alone would only change which goals inside a theorem are drawn, so it is refused. Limits: at most 3 new focus rules per round, 6 in the plan; the plan must keep at least 30% of draws on INST, 25% on SPLIT and 5% on CITE.\n2. Theorem rules choose WHICH theorems are drawn, as before: weight_sql over the pool's theorem attributes and a share of the draws (at most 20% for a new one, 60% for all together; the rest, at least 40%, stays uniform over theorems). Use them to change how often an origin or a kind of theorem is drawn (a focus rule cannot).\n\nHOW RULES ARE CHECKED. After the next round trains, a script measures each rule's prediction on held-back decisions (the confirm half of the diagnosis set): on the prediction's slice, how much more the metric improved over the round than it did for the uniform lines over the same round (paired by decision; 95% interval from a bootstrap over theorem groups plus the spread between the three uniform seeds, since this line is one seed too). A rule is effective when its improvement reaches 0.1 in rank, nll or kind_nll (0.02 in top1/top10) with the interval above 0; harmful when the interval is below 0 (dropped); unclear otherwise (kept 2 rounds, then made weaker: mult halfway to 1, share halved). A rule that only frees draws (mult < 1) predicts how much its slice may lose (at_least <= 0); it is harmful only if the slice clearly loses more. The script also compares the whole score with the uniform lines every round: if this line falls behind them (its change clearly worse by 0.03 or more, or its score worse than every uniform seed's and than their mean by 0.03), every rule, confirmed or not, is made weaker. A rule's own check looks only at its slice: when a kept rule helps its slice but its side effects (the move-kind table) cost more elsewhere, stage B's revise_rule can weaken or drop it, with the measurement as the reason. The checks know nothing you do not see except the confirm half.\n\nLESSONS FROM THE FIRST v4 ATTEMPT (line v4_opus_s0: another line from the same start, stopped after its round 1; not this line). Its plan: CITE x3 and INST with k_from_end >= 3 x4 (both logit-adjusted), SPLIT x0.3, and 15% of draws on NAMED theorems weighted toward cite-heavy proofs. Draws became INST 58%, SPLIT 14%, CITE 28%. After one round:\n- CITE improved inside the kind as intended: rank vs uniform +0.36 on helper CITE and +1.24 on NAMED CITE (both effective); in-kind nll fell in every CITE cell.\n- But the model moved probability from INST and SPLIT to CITE in every origin: INST kind_nll NAMED 1.69 (uniform lines 0.49), MEET 1.73 (1.21), CLASS 2.29 (1.53); SPLIT kind_nll NAMED 0.31 (0.04), MEET 0.23 (0.12). Logit adjustment removes the bias that comes from how often a kind is drawn, but not this: learning which lemma to cite raises lemma scores in INST and SPLIT goals too (the same leak the v2 line saw with an in-kind loss), and three times the CITE draws gave about three times the leak. SPLIT x0.3 lost 0.22 nll on SPLIT against uniform (harmful). The INST k_from_end >= 3 rule was unclear (its slice's kind_nll moved with the CITE leak).\n- Net: CITE cells gained about 0.06 of score, INST cells lost about 0.18 and SPLIT cells about 0.06; the diagnosis score was 2.27 against 2.01-2.15 for the three uniform seeds, and the selection score 2.07 against 1.92-2.06.\nSo weigh every gain inside a kind against what it does to the choice between kinds, which costs most on INST.\n\nSTAGE B: PLAN. You get the weakness cards (confirmed on held-back data), the base plan (rules a script kept from earlier rounds, with their strengths; you cannot change them), the checks of last round's rules, and the tables of the first message.\nColumns of `pool` (one row per theorem of the training pool; usable in weight_sql):\n- part, session, origin, part_depth: as in diag.\n- decisions: decisions in the proof; usable: trainable decisions (INST + SPLIT + CITE; CUT is never trained); n_inst, n_split, n_cite, n_cut: decisions of each kind in the proof. NOTE: in `pool` these count the proof's own moves, while in `diag` n_inst and n_cite count the legal candidates of one goal.\n- part_lemmas: lemmas in the theorem's part, i.e. how many CITE candidates its goals have (diag's n_cite there).\n- tree_depth: depth of the proof tree; root_width: formulas in the first goal; max_width: in the widest goal.\n- lemmas_cited: distinct lemmas the proof cites; synthetic_cites: CITE moves of schema instances; min_lemma_freq: of the lemmas the proof cites, the smallest number of times proofs of the part cite it (null when it cites nothing).\n- style, n_methods, prf_lines, assumes, iff, eq, quant, stmt_len: from the Isabelle source, NAMED theorems only (null otherwise).\n- group_kind: 'named', 'private' (a helper used by one named theorem), 'shared' (by several), 'def', 'orphan'; n_users: named theorems whose proofs use the helper.\n- times_sampled: decisions training has drawn from this theorem so far.\nUse coalesce() for the null columns. Table `lemma` as in stage A. Table `weakness`: name, where_sql, metric.\nTable `pd` (a sample of the training pool's decisions: up to 6 trainable decisions of every pool theorem; each row stands for claim_usable / n_drawn decisions of its theorem): part, claim, origin, row, kind, goal_width, k_from_end (INST/SPLIT: formulas added after the one the move acts on; null for CITE), lemma_cites_all and lemma_synthetic (CITE only, else null), claim_usable (trainable decisions of the theorem), n_drawn. Under uniform sampling a row's share of the draws is 1 / (96452 * n_drawn).\n\nDecide the next round's draws. Think in terms of where draws buy the most score against uniform training: a cell's share of the score, how far it still is from what training can reach (the uniform lines' later rounds show what plain training reaches), and how many draws it gets now (preview_plan shows the draw shares of any set of focus rules on top of the base plan). Draws spent on decisions the model already gets right teach little; draws on decisions no amount of training has moved may teach little too.\nFor each rule:\n- hypothesis: why the model is weak or slow there, and why these draws should help;\n- the rule itself (submit_focus: condition and mult; submit_rule: weight_sql and share);\n- prediction: slice_sql over diag's static columns (submit_focus may leave it empty: then it is the rule's own condition), a metric (rank, nll, top1, top10, kind_nll), and at_least: your forecast of the improvement over the uniform lines' change in that metric (positive = better: for rank, nll and kind_nll a fall that much larger, for top1/top10 a rise that much larger), or for a rule that frees draws (mult < 1) a number <= 0, the largest loss on its slice you accept. A forecast below the effective threshold forecasts that the rule will not be confirmed;\n- confidence: your probability that the check judges it effective (or ok, for at_least <= 0). Your past forecasts and their outcomes are in the ledger.\nThe base plan's rules are kept by the script, but revise_rule can weaken (mult closer to 1, a smaller share) or \ndrop one when the measurements show that its side effects cost more than it gains; say which numbers. \nEach accepted rule is smoke-tested with the plan so far (30 training steps): refused above 24 GB of GPU memory or 4.5 s per step. Prediction slices of this round's new rules may not overlap by more than 20%. Theorem rules may use only pool attributes (the diagnosis theorems are not in the pool). Do not resubmit a rule of the base plan; drop_rule withdraws one of this round's. You have 45 tool calls; call finish with a summary of the plan and why.",
+ "tools": [
+  "query_pool",
+  "slice_history",
+  "uniform_history",
+  "preview_plan",
+  "submit_focus",
+  "submit_rule",
+  "revise_rule",
+  "drop_rule",
+  "finish"
+ ],
+ "first_message": "Round 0. Weakness cards:\n{\n \"INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead\": {\n  \"name\": \"INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead\",\n  \"where_sql\": \"kind in ('INST','SPLIT') and k_from_end >= 3\",\n  \"compare_sql\": \"kind in ('INST','SPLIT') and k_from_end = 0\",\n  \"metric\": \"kind_nll\",\n  \"explanation\": \"When the proof instantiates or splits a formula that is 3+ formulas back from the newest, the model puts most of its mass on CITE (top_kind CITE in ~75% of such decisions; kind_nll ~4-7 vs ~0.2-0.3 for moves on the newest formula). Helper INST with k_from_end>=3 alone carries ~0.31 of kind_nll score (0.51 total of a 2.20 score). Uniform training does not fix it: kind_nll on helper slice 5.49 at round 0 -> 4.83 at round 8; NAMED slice 2.59 -> 4.95 (worse).\",\n  \"confirm\": {\n   \"slice\": {\n    \"decisions\": 626,\n    \"groups\": 117,\n    \"value\": 4.888274395189403\n   },\n   \"rest\": {\n    \"decisions\": 5984,\n    \"groups\": 156,\n    \"value\": 0.11043529423193962\n   },\n   \"gap\": 4.777839100957463,\n   \"gap_ci95\": [\n    3.776945213797884,\n    5.843655801680673\n   ]\n  },\n  \"confirm_rank\": {\n   \"slice\": 2.6259425582798728,\n   \"comparison\": 0.6560056802452555\n  }\n },\n \"INST on an old formula: in-kind rank worse than the symbolic baseline\": {\n  \"name\": \"INST on an old formula: in-kind rank worse than the symbolic baseline\",\n  \"where_sql\": \"kind = 'INST' and k_from_end >= 3\",\n  \"compare_sql\": \"kind = 'INST' and k_from_end = 0\",\n  \"metric\": \"rank\",\n  \"explanation\": \"Among INST candidates, the model ranks the proof's instance of an old formula (3+ back) far worse than an instance of the newest one: mean ln(1+rank_in_kind) 3.5 vs 1.7 (helpers 2.2 vs 1.2, NAMED 6.5 vs 2.4). For old formulas it is even worse than the inst_closes_w symbolic baseline (helper ic=1: 1.82 vs 1.16; NAMED: 6.09 vs 3.13), while it beats that baseline on newest-formula INSTs. Uniform training does move this slice (3.54 -> 2.93 over rounds 0-8, while k=0 stays flat at 1.74), so more examples of it can pay off; the slice is ~16% of INST decisions but ~0.6 of the score (nll ~9.8).\",\n  \"confirm\": {\n   \"slice\": {\n    \"decisions\": 516,\n    \"groups\": 113,\n    \"value\": 3.120013211479694\n   },\n   \"rest\": {\n    \"decisions\": 2584,\n    \"groups\": 156,\n    \"value\": 1.516756836672821\n   },\n   \"gap\": 1.6032563748068729,\n   \"gap_ci95\": [\n    1.3545470400142317,\n    1.899829504784653\n   ]\n  },\n  \"confirm_rank\": {\n   \"slice\": 3.120013211479694,\n   \"comparison\": 1.516756836672821\n  }\n }\n}\n\nStage A's summary:\nI found one large weakness and submitted it as two accepted cards. Both cover INST (and SPLIT) moves on an OLD formula, k_from_end >= 3. CITE, NAMED INST on the newest formula and goal width are ruled out as targets.\n\n1) Picking the wrong move kind (kind_nll), INST/SPLIT with k_from_end >= 3, compared with k_from_end = 0. Confirm half: 4.89 vs 0.11, gap +4.78, interval [3.78, 5.84], 626 decisions in 117 theorem groups.\n- Helper INST with k_from_end >= 3 is only 216 decisions but carries about 0.51 of the 2.20 score, 0.31 of it from picking the wrong kind. The model's first choice is CITE in 93% of the MEET cases and about 75% overall.\n- Uniform training does not fix it: kind_nll on the helper slice goes 5.49 to 4.83 over rounds 0-8, and on the NAMED slice it gets worse, 2.59 to 4.95.\n- This is a measured kind bias, so it is the case for an adjust=false INST/SPLIT k_from_end >= 3 rule. That rule pushes against the CITE leak seen in the v4 attempt rather than adding to it, but other kinds will pay something.\n\n2) Ranking within INST (rank), INST with k_from_end >= 3, compared with k_from_end = 0. Confirm half: 3.12 vs 1.52, gap +1.60, interval [1.36, 1.90].\n- On newest-formula INSTs the model beats the symbolic baseline (inst_feat_rank). On old formulas it is worse than that baseline: helpers 1.82 vs 1.16, NAMED 6.09 vs 3.13 (decisions with one closing literal).\n- Uniform training does improve this slice (rank 3.54 to 2.93) while k = 0 stays flat at about 1.74, so more examples can pay off. Under uniform sampling the slice is only about 16% of INST draws.\n- The v4 attempt's logit-adjusted k_from_end >= 3 x4 rule came out unclear because the CITE leak masked it. Pairing it with the adjust=false treatment, and with no CITE upweighting, should avoid that.\n\nRuled out:\n- **CITE:** I did not submit a CITE weakness. Helper CITE carries about 0.47 of the score but uniform training already improves it steadily: frequent lemmas (cites_all >= 100) go from rank 1.77 to 0.91, rare ones from 6.2 to 3.9. The v4 attempt showed that CITE upweighting leaks probability out of INST and SPLIT.\n- **NAMED INST on the newest formula:** it is bad on wide goals (rank 3.1 at width 150+) and uniform training does not move it, but it carries only about 0.19 of the score. The model already beats the symbolic baseline there, so I saw no clear lever beyond a theorem-weight rule.\n- **Goal width for INST on the newest formula:** it only shows the expected difficulty gradient.\n- **SPLIT:** it is nearly solved; only SPLIT with k_from_end >= 3 is weak, and weakness 1 covers it.\n\nFor stage B, the sizes to plan around: helper INST with k_from_end >= 3 is about 0.51 of the score and NAMED about 0.11. Keep CITE draws at about their uniform share (draws were 9.5% CITE, 49.7% SPLIT, 40.9% INST).\n\nScore by origin group and move kind (discover half). score_part: the cell's part of the score (cells add up to the score); top1 among all moves; kind_nll: -ln p(right move kind); inkind_nll: nll minus kind_nll (which move inside the kind):\norigin group | kind | decisions | round 0 (this model): score_part | uniform mean, round 0: score_part | uniform mean, round 8: score_part\n---|---|---|---|---|---|\nNAMED | INST | 862 | 0.296 | 0.289 | 0.311\nNAMED | SPLIT | 795 | 0.005 | 0.012 | 0.006\nNAMED | CITE | 291 | 0.268 | 0.249 | 0.188\nMEET | INST | 668 | 0.595 | 0.586 | 0.513\nMEET | SPLIT | 939 | 0.022 | 0.031 | 0.025\nMEET | CITE | 142 | 0.155 | 0.166 | 0.118\nBETA | INST | 276 | 0.237 | 0.241 | 0.214\nBETA | SPLIT | 389 | 0.039 | 0.054 | 0.025\nBETA | CITE | 67 | 0.208 | 0.195 | 0.133\nCLASS | INST | 101 | 0.129 | 0.127 | 0.134\nCLASS | SPLIT | 132 | 0.008 | 0.009 | 0.004\nCLASS | CITE | 13 | 0.024 | 0.024 | 0.022\nOTHER | INST | 173 | 0.119 | 0.126 | 0.095\nOTHER | SPLIT | 203 | 0.012 | 0.017 | 0.007\nOTHER | CITE | 38 | 0.086 | 0.078 | 0.037\ntotal score | | | 2.202 | 2.206 | 1.830\n\norigin group | kind | decisions | round 0: top1 | round 0: kind_nll | round 0: inkind_nll | uniform round 0: top1 | uniform round 0: kind_nll | uniform round 0: inkind_nll\n---|---|---|---|---|---|---|---|---|\nNAMED | INST | 862 | 8.1% | 0.809 | 4.172 | 9.0% | 0.676 | 4.197\nNAMED | SPLIT | 795 | 97.2% | 0.046 | 0.053 | 96.9% | 0.170 | 0.051\nNAMED | CITE | 291 | 0.0% | 1.270 | 11.908 | 0.3% | 0.908 | 11.301\nMEET | INST | 668 | 30.4% | 1.421 | 1.817 | 31.1% | 1.372 | 1.814\nMEET | SPLIT | 939 | 98.5% | 0.052 | 0.031 | 97.9% | 0.089 | 0.032\nMEET | CITE | 142 | 17.6% | 0.022 | 3.951 | 23.2% | 0.026 | 4.216\nBETA | INST | 276 | 14.1% | 0.616 | 2.500 | 16.3% | 0.638 | 2.533\nBETA | SPLIT | 389 | 90.5% | 0.158 | 0.203 | 88.9% | 0.302 | 0.200\nBETA | CITE | 67 | 1.5% | 0.454 | 10.814 | 3.0% | 0.276 | 10.320\nCLASS | INST | 101 | 26.7% | 0.872 | 3.774 | 27.7% | 0.955 | 3.625\nCLASS | SPLIT | 132 | 94.7% | 0.052 | 0.158 | 94.4% | 0.116 | 0.133\nCLASS | CITE | 13 | 15.4% | 0.539 | 6.072 | 10.3% | 0.406 | 6.384\nOTHER | INST | 173 | 30.6% | 0.665 | 1.837 | 28.9% | 0.810 | 1.840\nOTHER | SPLIT | 203 | 97.0% | 0.177 | 0.041 | 95.9% | 0.259 | 0.048\nOTHER | CITE | 38 | 0.0% | 0.168 | 8.049 | 7.9% | 0.103 | 7.359\ntotal score | | |  |  |  |  |  | \n\nShare of training draws by cell:\norigin group | kind | uniform sampling | next round under the base plan\n---|---|---|---|\nNAMED | INST | 2.6% | 2.6%\nNAMED | SPLIT | 2.6% | 2.6%\nNAMED | CITE | 0.9% | 0.9%\nMEET | INST | 20.0% | 20.0%\nMEET | SPLIT | 25.9% | 25.9%\nMEET | CITE | 4.6% | 4.6%\nBETA | INST | 7.1% | 7.1%\nBETA | SPLIT | 9.4% | 9.4%\nBETA | CITE | 1.5% | 1.5%\nCLASS | INST | 3.0% | 3.0%\nCLASS | SPLIT | 3.3% | 3.3%\nCLASS | CITE | 0.4% | 0.4%\nOTHER | INST | 8.2% | 8.2%\nOTHER | SPLIT | 8.6% | 8.6%\nOTHER | CITE | 2.0% | 2.0%\nall | INST | 40.9% | 40.9%\nall | SPLIT | 49.7% | 49.7%\nall | CITE | 9.5% | 9.5%\n\nWhere this line stands against the uniform lines (same round):\n{\n \"selection_set\": {\n  \"uniform\": [\n   {\n    \"score\": 2.1463,\n    \"score_named\": 4.0902,\n    \"top1_all\": 0.559,\n    \"top1_named\": 0.4436\n   },\n   {\n    \"score\": 2.2381,\n    \"score_named\": 4.01,\n    \"top1_all\": 0.5526,\n    \"top1_named\": 0.4356\n   },\n   {\n    \"score\": 2.0293,\n    \"score_named\": 3.7675,\n    \"top1_all\": 0.5653,\n    \"top1_named\": 0.4514\n   }\n  ],\n  \"ours\": {\n   \"score\": 2.1463,\n   \"score_named\": 4.0902,\n   \"top1_all\": 0.559,\n   \"top1_named\": 0.4436\n  },\n  \"ours_minus_uniform_mean\": {\n   \"score\": 0.0084,\n   \"score_named\": 0.1343,\n   \"top1_all\": 0.0,\n   \"top1_named\": 0.0001\n  }\n },\n \"diagnosis_confirm_half\": null\n}\n\nBase plan (kept by the script):\n(empty: the next round is uniform unless you add rules)\n\nEarlier rounds and this round's checks:\n[]",
+ "log": [
+  {
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 546,
+    "cache_creation_input_tokens": 11752,
+    "cache_read_input_tokens": 0
+   },
+   "seconds": 12.2,
+   "thinking": "I'm planning the next round, starting from an empty base plan. The weak spot is that INST/SPLIT candidates with k_from_end of 3 or more keep getting picked as CITE. One fix under consideration is an adjust=false rule on those INST candidates, since the idea is that the model is more often right about INST on older formulas. The worry is that this could shift the kind prior toward INST across the board, though the logit for matching candidates stays unadjusted.\n\nI'm worried the adjust=false rule could tilt the kind prior toward INST everywhere, not just on the old-formula candidates. CITE scores carry large weight (NAMED CITE 0.27, BETA CITE 0.2), so the INST bias might leak into CITE decisions. Before deciding, I want to check how often INST with k_from_end of 3 or more actually shows up in the draws, and what the history looks like."
+  },
+  {
+   "turn": 1,
+   "call": 1,
+   "tool": "query_pool",
+   "input": {
+    "query": "select origin in ('NAMED') as named, kind, case when k_from_end>=3 then 'k3' when k_from_end is null then 'cite' else 'k<3' end kb, count(*) n, sum(claim_usable*1.0/n_drawn) w from pd group by all order by all"
+   },
+   "result": "named | kind | kb | n | w\nFalse | CITE | cite | 49150 | 2.003e+06\nFalse | INST | k3 | 35936 | 4.063e+06\nFalse | INST | k<3 | 185062 | 9.605e+06\nFalse | SPLIT | k3 | 9422 | 2.518e+05\nFalse | SPLIT | k<3 | 263260 | 1.488e+07\nTrue | CITE | cite | 5234 | 2.9e+06\nTrue | INST | k3 | 2071 | 1.286e+06\nTrue | INST | k<3 | 13116 | 9.27e+06\nTrue | SPLIT | k3 | 72 | 9.69e+04\nTrue | SPLIT | k<3 | 14796 | 8.644e+06"
+  },
+  {
+   "turn": 1,
+   "call": 2,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='INST' and k_from_end>=3"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 339 | 3.544 (3.484-3.607) | 0.026 (0.012-0.035) | 9.770 (9.202-10.098) | 4.436\n1 | 339 | 3.331 (3.271-3.383) | 0.036 (0.027-0.044) | 9.199 (8.700-9.892) | 4.237\n2 | 339 | 3.217 (3.149-3.298) | 0.081 (0.059-0.118) | 8.094 (7.791-8.254) | 3.308\n3 | 339 | 3.154 (3.102-3.187) | 0.084 (0.059-0.097) | 8.448 (7.967-9.149) | 3.946\n4 | 339 | 3.091 (3.053-3.137) | 0.071 (0.053-0.091) | 9.087 (8.569-10.029) | 4.687\n5 | 339 | 3.015 (2.963-3.045) | 0.088 (0.056-0.112) | 9.020 (8.742-9.172) | 4.685\n6 | 339 | 3.018 (2.993-3.034) | 0.104 (0.077-0.133) | 8.822 (8.245-9.506) | 4.467\n7 | 339 | 2.973 (2.957-3.004) | 0.108 (0.077-0.127) | 8.827 (8.414-9.407) | 4.585\n8 | 339 | 2.930 (2.893-3.002) | 0.111 (0.106-0.115) | 9.085 (8.534-9.651) | 4.869"
+  },
+  {
+   "turn": 1,
+   "call": 3,
+   "tool": "uniform_history",
+   "input": {
+    "where_sql": "kind='SPLIT' and k_from_end>=3"
+   },
+   "result": "round | decisions | rank mean (min-max over seeds) | top1 mean (min-max) | nll mean (min-max) | kind_nll mean\n0 | 75 | 0.498 (0.478-0.511) | 0.253 (0.187-0.373) | 4.407 (3.394-5.589) | 3.260\n1 | 75 | 0.454 (0.402-0.517) | 0.342 (0.267-0.400) | 3.926 (2.861-4.680) | 3.016\n2 | 75 | 0.392 (0.356-0.431) | 0.351 (0.320-0.373) | 3.885 (3.433-4.268) | 3.007\n3 | 75 | 0.346 (0.340-0.349) | 0.409 (0.267-0.520) | 3.301 (2.695-4.253) | 2.476\n4 | 75 | 0.348 (0.286-0.397) | 0.427 (0.400-0.440) | 3.413 (2.676-3.862) | 2.634\n5 | 75 | 0.307 (0.264-0.362) | 0.449 (0.387-0.493) | 3.560 (3.199-3.977) | 2.793\n6 | 75 | 0.295 (0.259-0.340) | 0.462 (0.427-0.507) | 2.985 (2.655-3.328) | 2.277\n7 | 75 | 0.301 (0.234-0.347) | 0.484 (0.413-0.573) | 3.136 (3.033-3.290) | 2.429\n8 | 75 | 0.286 (0.253-0.321) | 0.480 (0.440-0.507) | 3.277 (3.063-3.511) | 2.642"
+  },
+  {
+   "turn": 2,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 659,
+    "cache_creation_input_tokens": 2002,
+    "cache_read_input_tokens": 11752
+   },
+   "seconds": 7.7,
+   "thinking": "I'm checking how the draw weights split between the helper and named INST k=3 candidates, about 6.8% of the total, and noting that uniform theorem sampling would make the shares differ. Next I'm weighing an option that sets INST with k≥3 to adjust=false and a multiplier of 3, which would boost their logit in learning since they'd be drawn three times as often.\n\nNext I'm weighing the cost to CITE kind prediction, since the model would push up old-formula INST candidates in goals where CITE is right. CITE kind_nll is about 0.02 for MEET, 1.27 for NAMED, and 0.45 for BETA, so I'm judging the risk acceptable. I'm also estimating the gain from cutting helper INST k≥3 kind_nll from about 4.4 to around 3.0, which might add roughly 0.1–0.15 to the score, though the slice overlap with predictions is a concern. I'm considering whether a second adjust=false rule for SPLIT k≥3 would help, but its weight share is tiny, so even a multiplier of 5 would barely matter."
+  },
+  {
+   "turn": 2,
+   "call": 4,
+   "tool": "preview_plan",
+   "input": {
+    "rules": [
+     {
+      "kind": "INST",
+      "k_from_end_min": 3,
+      "mult": 3
+     },
+     {
+      "kind": "SPLIT",
+      "k_from_end_min": 3,
+      "mult": 4
+     }
+    ]
+   },
+   "result": "origin group | kind | plan so far | with these rules\n---|---|---|---|\nNAMED | INST | 2.6% | 2.8%\nNAMED | SPLIT | 2.6% | 2.4%\nNAMED | CITE | 0.9% | 0.9%\nMEET | INST | 20.0% | 21.9%\nMEET | SPLIT | 25.9% | 24.4%\nMEET | CITE | 4.6% | 4.2%\nBETA | INST | 7.1% | 7.4%\nBETA | SPLIT | 9.4% | 9.2%\nBETA | CITE | 1.5% | 1.3%\nCLASS | INST | 3.0% | 3.6%\nCLASS | SPLIT | 3.3% | 2.7%\nCLASS | CITE | 0.4% | 0.4%\nOTHER | INST | 8.2% | 8.6%\nOTHER | SPLIT | 8.6% | 8.3%\nOTHER | CITE | 2.0% | 1.9%\nall | INST | 40.9% | 44.4%\nall | SPLIT | 49.7% | 47.0%\nall | CITE | 9.5% | 8.6%"
+  },
+  {
+   "turn": 3,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 204,
+    "cache_creation_input_tokens": 1065,
+    "cache_read_input_tokens": 13754
+   },
+   "seconds": 3.2,
+   "thinking": "I'm guessing the share of INST k≥3 goes from roughly 2% up to about 5%, so I'll check what that share is under a uniform draw. Under uniform-by-theorem, each theorem gets equal weight before the decision, so I'll compute it from the pd rows as the sum of 1/(96452·n_drawn) over the INST k3 rows."
+  },
+  {
+   "turn": 3,
+   "call": 5,
+   "tool": "query_pool",
+   "input": {
+    "query": "select origin='NAMED' named, kind, k_from_end>=3 k3, sum(1.0/(96452*n_drawn)) share from pd group by all order by all"
+   },
+   "result": "named | kind | k3 | share\nFalse | CITE | None | 0.08533\nFalse | INST | False | 0.3202\nFalse | INST | True | 0.0621\nFalse | SPLIT | False | 0.4549\nFalse | SPLIT | True | 0.01628\nTrue | CITE | None | 0.009217\nTrue | INST | False | 0.02267\nTrue | INST | True | 0.003579\nTrue | SPLIT | False | 0.02558\nTrue | SPLIT | True | 0.0001244"
+  },
+  {
+   "turn": 4,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 334,
+    "cache_creation_input_tokens": 364,
+    "cache_read_input_tokens": 14819
+   },
+   "seconds": 4.2,
+   "thinking": "I'm checking how the INST k3 multiplier would actually shift the totals: at 6.6% of draws, tripling it would naively push it to around 17%, but the preview only shows a 3.5-point rise. That gap suggests the multiplier works within each theorem rather than across all draws, since theorems are drawn evenly. So if a theorem is mostly k3 INSTs, the effect there would be small, and I need to look at k3's share within each theorem.\n\nI'm working out how the within-theorem reweighting changes k3's share: if its share in a theorem is p, a multiplier of 3 moves it to 3p/(1+2p), so the gain is smaller where p is already high. That makes the preview's small rise plausible, so I'll try a multiplier of 5 for INST and see whether k3 reaches about 10%."
+  },
+  {
+   "turn": 4,
+   "call": 6,
+   "tool": "preview_plan",
+   "input": {
+    "rules": [
+     {
+      "kind": "INST",
+      "k_from_end_min": 3,
+      "mult": 5
+     },
+     {
+      "kind": "SPLIT",
+      "k_from_end_min": 3,
+      "mult": 5
+     }
+    ]
+   },
+   "result": "origin group | kind | plan so far | with these rules\n---|---|---|---|\nNAMED | INST | 2.6% | 3.0%\nNAMED | SPLIT | 2.6% | 2.3%\nNAMED | CITE | 0.9% | 0.8%\nMEET | INST | 20.0% | 23.1%\nMEET | SPLIT | 25.9% | 23.4%\nMEET | CITE | 4.6% | 4.0%\nBETA | INST | 7.1% | 7.8%\nBETA | SPLIT | 9.4% | 8.8%\nBETA | CITE | 1.5% | 1.2%\nCLASS | INST | 3.0% | 3.9%\nCLASS | SPLIT | 3.3% | 2.4%\nCLASS | CITE | 0.4% | 0.3%\nOTHER | INST | 8.2% | 9.0%\nOTHER | SPLIT | 8.6% | 8.0%\nOTHER | CITE | 2.0% | 1.8%\nall | INST | 40.9% | 46.8%\nall | SPLIT | 49.7% | 45.0%\nall | CITE | 9.5% | 8.2%"
+  },
+  {
+   "turn": 5,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1985,
+    "cache_creation_input_tokens": 733,
+    "cache_read_input_tokens": 15183
+   },
+   "seconds": 18.3,
+   "thinking": "I'm weighing whether a prior shift of about 1.6 nats toward the old-formula INST move would make sense, given that the model already seems to absorb that bias. I'm also checking whether the INST, SPLIT, and CITE candidates only get boosted in goals where the right move is k<3, since the bias may only apply to those.\n\nI'm settling on a moderate multiplier of 4 for the INST candidates, since the cost to other decisions stays small while the gain on the slice could be meaningful. SPLIT at k≥3 gets a multiplier of 5 with adjustment off, because its share is tiny. I'm also considering a separate theorem-level rule, but the pool has no k3 column to draw from, so I'm leaving that aside for now.\n\nI'm writing up the prediction for the INST slice: kind INST at k≥3, with kind_nll as the metric, a 0.3 threshold, and a guess of a 0.4 drop given the noise between rounds. For the SPLIT slice I'm doing the same with a 0.3 threshold at 0.4 confidence, noting the two slices don't overlap."
+  },
+  {
+   "turn": 5,
+   "call": 7,
+   "tool": "submit_focus",
+   "input": {
+    "name": "inst_old_formula_kindfix",
+    "kind": "INST",
+    "k_from_end_min": 3,
+    "mult": 4,
+    "adjust": false,
+    "weakness": "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead",
+    "prediction": {
+     "slice_sql": "kind = 'INST' and k_from_end >= 3",
+     "metric": "kind_nll",
+     "at_least": 0.4
+    },
+    "confidence": 0.55,
+    "hypothesis": "On INST moves that act on a formula 3+ back, the model puts most of its mass on CITE: kind_nll is about 4.4 on discover and 4.9 on confirm, against about 0.1 for k=0 moves. Uniform training does not fix this (4.4 at round 0, 4.9 at round 8). Helper INST with k>=3 is about 0.5 of a 2.2 score. Under uniform sampling these decisions are only about 6.6% of draws. Drawing them 4x as often within their theorems, without logit adjustment, deliberately teaches a higher prior for old-formula INST candidates, which counters the measured bias toward CITE. More examples should also help the in-kind rank, which uniform training does move (3.54 to 2.93). Expected cost: some mass moves onto old-formula INST candidates in other goals. That mass is small there, so the cost should be a few hundredths of a nat, against roughly 1 nat or more gained on the slice. No CITE upweighting, so no v4-style leak."
+   },
+   "result": "ACCEPTED as inst_old_formula_kindfix. Planned draws by kind with it: INST 46.9%, SPLIT 44.5%, CITE 8.6%. Smoke test: GPU peak 6.44 GB, 1.67 s/step. Its decisions: 6.6% of the draws before, 15.9% with it."
+  },
+  {
+   "turn": 5,
+   "call": 8,
+   "tool": "submit_focus",
+   "input": {
+    "name": "split_old_formula_kindfix",
+    "kind": "SPLIT",
+    "k_from_end_min": 3,
+    "mult": 5,
+    "adjust": false,
+    "weakness": "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead",
+    "prediction": {
+     "slice_sql": "kind = 'SPLIT' and k_from_end >= 3",
+     "metric": "kind_nll",
+     "at_least": 0.3
+    },
+    "confidence": 0.4,
+    "hypothesis": "SPLIT on a formula 3+ back has kind_nll about 3.3 at round 0, against about 0.05-0.2 for SPLIT overall. Uniform training only brings it to about 2.6 by round 8. These moves are rare: about 1.6% of uniform draws. A 5x, non-adjusted reweighting gives the model more examples and a higher prior that splitting an old conjunction is right instead of citing. Draws freed from other moves are small (all SPLIT falls about 0.6 points in the preview)."
+   },
+   "result": "ACCEPTED as split_old_formula_kindfix. Planned draws by kind with it: INST 45.6%, SPLIT 46.0%, CITE 8.4%. Smoke test: GPU peak 4.32 GB, 1.63 s/step. Its decisions: 1.5% of the draws before, 4.2% with it."
+  },
+  {
+   "turn": 6,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 802,
+    "cache_creation_input_tokens": 2270,
+    "cache_read_input_tokens": 15916
+   },
+   "seconds": 8.1,
+   "thinking": "I'm double-checking the INST figures: 46.9 then 45.6 looks fine to me. The k3 value rising to 15.9%, a 2.4x jump, is enough for what I need. I'm weighing whether a theorem-based rule applies here, but I don't think it does. I'll skip the named-INST guard and wrap up."
+  },
+  {
+   "turn": 6,
+   "call": 9,
+   "tool": "finish",
+   "input": {
+    "summary": "I added two rules for next round. Both target the confirmed weakness where the model picks CITE instead of instantiating or splitting a formula 3 or more back (k_from_end >= 3). Both are adjust=false on purpose: they should teach a higher prior for those moves to correct that measured kind bias.\n\n1) **inst_old_formula_kindfix:** INST with k_from_end >= 3, drawn 4x as often within their theorems. These decisions go from 6.6% to 15.9% of draws.\n   - Why: on this slice the model picks the wrong move kind badly (kind_nll about 4.4–4.9, against about 0.1 for moves on the newest formula). Uniform training does not fix that over rounds 0–8. Helper INST with k >= 3 is about 0.5 of the 2.2 score.\n   - Prediction: kind_nll on the slice improves at least 0.4 more than under the uniform lines; confidence 0.55.\n\n2) **split_old_formula_kindfix:** SPLIT with k_from_end >= 3, drawn 5x as often. These decisions go from 1.5% to 4.2% of draws.\n   - Why: kind_nll here is about 3.3, and uniform training only brings it to about 2.6 by round 8.\n   - Prediction: kind_nll on the slice improves at least 0.3 more than under the uniform lines; confidence 0.4.\n\nDraws by kind become INST 45.6%, SPLIT 46.0%, CITE 8.4%, all within the minimum shares. I did not upweight CITE: the v4 attempt showed it pulls probability away from INST and SPLIT. I added no theorem rules, because `pool` has no column for old-formula moves to target them by theorem. The main risk is that old-formula INST candidates gain probability in goals where another move is right. That probability is small there, so I expect the cost to be a few hundredths of a nat, well below the expected gain on the slice. Next round, check this in the move-kind table: kind_nll for CITE and for INST on the newest formula."
+   },
+   "result": "stage ended"
+  }
+ ],
+ "usage": {
+  "requests": 6,
+  "input_tokens": 14,
+  "output_tokens": 4530,
+  "cache_creation_input_tokens": 18186,
+  "cache_read_input_tokens": 71424
+ },
+ "cost_usd": 0.1959,
+ "tool_calls": 9,
+ "error": null,
+ "seconds": 207.9
+}

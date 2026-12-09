@@ -1,0 +1,240 @@
+{
+ "weaknesses": {
+  "NAMED INST in wide goals (goal_width>=200): CITE still takes the mass": {
+   "name": "NAMED INST in wide goals (goal_width>=200): CITE still takes the mass",
+   "where_sql": "kind='INST' and origin='NAMED' and goal_width>=200",
+   "compare_sql": "kind='INST' and origin='NAMED' and goal_width<200",
+   "metric": "kind_nll",
+   "explanation": "NAMED INST decisions in goals of 200+ formulas (411 decisions, 90+ theorems): kind_nll ~0.95 (0.60 on recent formulas, 3.39 on k_from_end>=3 where 84% have p_cite>0.5) against ~0.18 for NAMED INST in narrower goals. The overshoot check confirms p_inst is 0.14 under the INST share on these goals, and the slice's nll rose this round (5.14 -> 5.77) while in-kind rank stayed flat (3.53 -> 3.49), so the loss is the kind choice. Mined negatives fixed the CITE over-prediction in helper origins (MEET INST kind_nll 0.05) but not in wide NAMED goals (~53k lemmas per part). The NAMED INST cell is the second largest part of the score (0.263).",
+   "confirm": {
+    "slice": {
+     "decisions": 325,
+     "groups": 74,
+     "value": 0.9028480052407872
+    },
+    "rest": {
+     "decisions": 546,
+     "groups": 124,
+     "value": 0.18111679737890626
+    },
+    "gap": 0.7217312078618809,
+    "gap_ci95": [
+     0.5299406439430806,
+     0.921434913675105
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.348952234958077,
+    "comparison": 2.0204915813605524
+   }
+  },
+  "Helper CITE in wider goals (goal_width>=40): CITE kind now under-predicted": {
+   "name": "Helper CITE in wider goals (goal_width>=40): CITE kind now under-predicted",
+   "where_sql": "kind='CITE' and origin<>'NAMED' and goal_width>=40",
+   "compare_sql": "kind='CITE' and origin<>'NAMED' and goal_width<40",
+   "metric": "kind_nll",
+   "explanation": "Mined negatives swung the helper kind choice the other way: helper CITE kind_nll is 0.52-0.76 per origin against 0.01-0.18 for the uniform lines (MEET/OTHER/CLASS CITE flagged WORSE). The loss sits in wider goals: helper CITE at goal_width>=40 has kind_nll ~0.98 (1.38 at 60+, 40% of them with p_cite<0.3), mostly very common hand-written lemmas (eq_symm, eq_refl, TUPLE_CONG) whose in-kind rank is already ~0 — so the whole loss there is the kind. Helper CITE in narrower goals: ~0.32. The INST side of these origins has p_cite ~0.02 (kind_nll 0.05), so there is room to give CITE back some mass here.",
+   "confirm": {
+    "slice": {
+     "decisions": 162,
+     "groups": 48,
+     "value": 0.9229199599540787
+    },
+    "rest": {
+     "decisions": 287,
+     "groups": 68,
+     "value": 0.38301473360286625
+    },
+    "gap": 0.5399052263512125,
+    "gap_ci95": [
+     0.2638725522725577,
+     0.8401903421149712
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.314589381671297,
+    "comparison": 1.677961451139414
+   }
+  },
+  "BETA INST: witness choice in nested-exists chains (top1 half of MEET's)": {
+   "name": "BETA INST: witness choice in nested-exists chains (top1 half of MEET's)",
+   "where_sql": "kind='INST' and origin='BETA'",
+   "compare_sql": "kind='INST' and origin='MEET'",
+   "metric": "top1",
+   "explanation": "BETA INST (276 decisions, 187 theorems, 3rd largest score cell 0.183) has top1 0.20 and rank 1.56 against MEET INST's 0.40 / 1.15 in goals of the same size (mean width 44 vs 48, median n_inst 208 vs 266), although the symbolic closing-literal baseline is better on BETA (inst_feat_rank=0 for 37% vs 24%) — the model is not using the signal. Kind is fine (kind_nll 0.06); the loss is all in-kind (2.36). Uniform lines do not move it in 9 rounds (top1 0.16-0.18, rank 1.56-1.64), this line only slightly (0.14 -> 0.20). Examples: long chains of nested exists (set(x0) ∧ ∃x1 ...) acting on the newest formula, where several variables look alike.",
+   "confirm": {
+    "slice": {
+     "decisions": 504,
+     "groups": 69,
+     "value": 0.16666666666666666
+    },
+    "rest": {
+     "decisions": 1295,
+     "groups": 109,
+     "value": 0.3544401544401544
+    },
+    "gap": -0.18777348777348776,
+    "gap_ci95": [
+     -0.24870040274805386,
+     -0.13654948746768306
+    ]
+   },
+   "confirm_rank": {
+    "slice": 1.5044664065932432,
+    "comparison": 1.3332974185129134
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "beta_inst_theorems": {
+   "ok": true,
+   "skipped": "commit headroom 24.8 GB < 30.0 GB"
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "I submitted three weaknesses for round 4 and all three were accepted on the held-back half. The line is well ahead of the uniform lines: score 1.33 against 1.93 (1.32 against 1.96 on the held-back half) and top1 +2.9 points. Most of what remains of the score is INST decisions. In helper origins nearly all of that is choosing the wrong witness, not the wrong move kind (kind_nll is only 0.02-0.26 there). Two kind-choice problems are also left.\n\n1. **NAMED INST in wide goals (goal_width>=200), kind_nll.** On the held-back half the slice scores 0.90 against 0.18 for NAMED INST in narrower goals (interval [0.53, 0.92]). CITE still takes the mass here: the overshoot check has p_inst 0.14 below INST's share on these goals. Formulas acted on at k_from_end>=3 are worst: kind_nll 3.39, and 84% of them give CITE more than half the probability. The slice's nll got worse this round (5.14 to 5.77) while its rank stayed flat, and the existing kind_x2 rules did not fix it (check -0.92, unclear). Stage B should consider a stronger adjust=false INST rule limited to NAMED with goal_width>=200, covering every k_from_end.\n\n2. **Helper CITE in wider goals (goal_width>=40), kind_nll.** Held-back: 0.92 against 0.38 in narrower goals (interval [0.26, 0.84]). The mined negatives swung helper origins the other way: CITE is now under-predicted (the side-effect check flags MEET, OTHER and CLASS CITE as WORSE). The cited lemmas are mostly very common hand-written ones (eq_symm, eq_refl, TUPLE_CONG); their in-kind rank is already near 0, so the loss is all in the kind. Helper INST goals have p_cite of only about 0.02, so there is room to raise CITE here. A logit-adjusted rule cannot fix a kind problem; only adjust=false would, used cautiously. Score impact is modest (about 0.04).\n\n3. **BETA INST, top1.** Held-back: 0.167 against 0.354 for MEET INST (interval [-0.25, -0.14]). The goals are about the same size, and the symbolic baseline (inst_feat_rank) picks the right move more often on BETA than on MEET, so the model is not using that signal. The goals are long chains of nested exists. Uniform training never moves this slice (top1 0.16-0.18 over all 9 rounds), so extra BETA draws through a theorem rule are uncertain.\n\nLooked at and ruled out:\n- **Helper INST rank by goal width:** the gap is under 0.5, and witness-choice rank barely moves in any line (uniform 1.38 to 1.31 over 9 rounds).\n- **Helper older-formula INST in wide goals:** too few decisions, and it is already the target of wide_old_inst_x4.\n- **Rare and hand-written CITE:** already covered by existing rules.\n- **SPLIT:** essentially solved in every origin (top1 93-99.5%).\n\nEvery rule check this round was unclear. The large spread between the uniform seeds keeps the intervals wide.",
+  "B": "Round 4 plan: two base rules dropped, two adjust=false rules that fix the move-kind choice added, plus one small theorem rule.\n\nDropped from the base plan:\n- named_wide_recent_inst_kind_x2: its check went the wrong way (-0.92 kind_nll, ours +0.50 against uniform -0.53). At mult 1.414 it was too weak (p_inst still 0.14 under INST's share), and it left out k_from_end>=3, the worst part.\n- named_handwritten_cite_x2: its check was negative (-0.26 rank). NAMED CITE in-kind is already far ahead of uniform (5.17 against 9.69). More NAMED CITE draws also risk raising lemma scores at NAMED INST goals, which is weakness 1.\n\nNew rules:\n1. named_wide_inst_kind_x3 (focus, adjust=false, NAMED INST, goal_width>=200, every k_from_end, mult 3). CITE takes the mass there: held-back kind_nll 0.90 against 0.18 in narrower goals, and the uniform lines get worse there as training goes on. Prediction: kind_nll +0.15 against NAMED INST with goal_width<200; confidence 0.3.\n2. helper_wide_cite_kind_x2 (focus, adjust=false, helper CITE, goal_width>=40, mult 2). The mined negatives left CITE under-predicted in these goals: kind_nll 0.92 against 0.04-0.09 for uniform, while in-kind rank is already near 0. Helper INST goals give CITE only about 0.02, so there is room. Prediction: kind_nll +0.15 against helper CITE with goal_width<40; confidence 0.3.\n3. beta_inst_theorems (theorem rule, 8% share, BETA theorems weighted by their INST fraction). It aims at BETA INST witness choice (top1 0.17 against MEET's 0.35). BETA INST draws go from 6.5% to 8.8%, taken mostly from the uniform remainder, much of which is solved MEET SPLIT. Prediction: top1 +0.02 against MEET INST; confidence 0.15, because plain training has never moved this slice. Its smoke test was skipped (not enough free GPU memory for a second training process).\n\nPlanned draws: INST 42.9%, SPLIT 42.6%, CITE 14.5%. The overshoot checks guard both new adjust=false rules."
+ },
+ "focus_rules": {
+  "named_wide_inst_kind_x3": {
+   "type": "focus",
+   "weakness": "NAMED INST in wide goals (goal_width>=200): CITE still takes the mass",
+   "hypothesis": "In NAMED goals of 200+ formulas (~53k lemmas per part) CITE still takes the mass at INST decisions. Held-back: kind_nll 0.90 against 0.18 in narrower NAMED goals; the overshoot check has p_inst 0.139 below INST's share on these goals. Mined negatives fixed the helper origins but not this slice. In uniform training the slice's kind_nll keeps rising (0.78 at round 0 to 2.05 at round 8), as rising lemma scores leak into wide goals. The 1.414 adjust=false rule on k_from_end<=2 did not hold it back (+0.50 kind_nll this round). Drawing every NAMED wide INST decision 3x, without logit adjustment, teaches the model that INST is right more often in these goals and takes back mass from CITE, which is over-predicted in NAMED overall (p_cite 0.208 against a share of 0.149). The overshoot check guards against going too far.",
+   "condition": {
+    "origin": [
+     "NAMED"
+    ],
+    "kind": "INST",
+    "goal_width": [
+     200.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('NAMED') and kind = 'INST' and coalesce(goal_width >= 200, false)",
+   "mult": 3.0,
+   "prediction": {
+    "slice_sql": "kind='INST' and origin='NAMED' and goal_width>=200",
+    "compare_sql": "kind='INST' and origin='NAMED' and goal_width<200",
+    "metric": "kind_nll",
+    "at_least": 0.15
+   },
+   "adjust": false,
+   "confidence": 0.3,
+   "matched_share_before": 0.0248,
+   "plan_draws_by_kind": {
+    "INST": 0.4406,
+    "SPLIT": 0.4341,
+    "CITE": 0.1253
+   },
+   "matched_share_after": 0.0369
+  },
+  "helper_wide_cite_kind_x2": {
+   "type": "focus",
+   "weakness": "Helper CITE in wider goals (goal_width>=40): CITE kind now under-predicted",
+   "hypothesis": "Mined negatives over-corrected the CITE kind in helper origins. Helper CITE at goal_width>=40 has kind_nll 0.92 on the held-back half, against 0.38 in narrower goals and 0.04-0.09 for the uniform lines. The cited lemmas are mostly common ones whose in-kind rank is already about 0, so almost the whole loss is the kind. Helper INST goals give CITE only about 0.02, so there is room. The earlier logit-adjusted helper_wide_cite_x2 could not move the kind prior (+0.05, unclear). Drawing these decisions 2x WITHOUT logit adjustment teaches the model that CITE is right more often in wide helper goals. The mult is kept moderate so that helper INST kind_nll (0.02-0.26) does not pay much, and the overshoot check guards the rest.",
+   "condition": {
+    "origin": [
+     "ARGS",
+     "BETA",
+     "CLASS",
+     "DEF_AGREE",
+     "DEF_AXIOM",
+     "DEF_CLASS",
+     "DEF_FUNC",
+     "DEF_LIFT",
+     "DEF_TOTAL",
+     "DEF_UNFOLD",
+     "DEF_UNIQ",
+     "EX",
+     "FUNC",
+     "MEET",
+     "SUBST",
+     "UNIQ"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     40.0,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "origin in ('ARGS', 'BETA', 'CLASS', 'DEF_AGREE', 'DEF_AXIOM', 'DEF_CLASS', 'DEF_FUNC', 'DEF_LIFT', 'DEF_TOTAL', 'DEF_UNFOLD', 'DEF_UNIQ', 'EX', 'FUNC', 'MEET', 'SUBST', 'UNIQ') and kind = 'CITE' and coalesce(goal_width >= 40, false)",
+   "mult": 2.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and origin<>'NAMED' and goal_width>=40",
+    "compare_sql": "kind='CITE' and origin<>'NAMED' and goal_width<40",
+    "metric": "kind_nll",
+    "at_least": 0.15
+   },
+   "adjust": false,
+   "confidence": 0.3,
+   "matched_share_before": 0.0308,
+   "plan_draws_by_kind": {
+    "INST": 0.4322,
+    "SPLIT": 0.4252,
+    "CITE": 0.1425
+   },
+   "matched_share_after": 0.0486
+  }
+ },
+ "theorem_rules": {
+  "beta_inst_theorems": {
+   "weakness": "BETA INST: witness choice in nested-exists chains (top1 half of MEET's)",
+   "hypothesis": "BETA INST has top1 0.17 against 0.35 for MEET INST in goals of the same size (held-back). The symbolic closing-literal baseline does better on BETA, so the signal is there but the model does not use it. BETA's nested-exists chains are a distinct pattern and get only ~6.5% of the draws, and the rest of training does not teach it (in-kind rank flat at 1.56-1.66 in this line and in the uniform lines). Weighting BETA theorems by their INST fraction, for 8% of the draws taken mostly from the uniform remainder (much of it solved MEET SPLIT), roughly doubles the draws of BETA INST decisions. Low confidence: plain training has never moved this slice.",
+   "weight_sql": "case when origin='BETA' and n_inst>0 then n_inst*1.0/greatest(usable,1) else 0.0 end",
+   "kind_weights": null,
+   "prediction": {
+    "slice_sql": "kind='INST' and origin='BETA'",
+    "compare_sql": "kind='INST' and origin='MEET'",
+    "metric": "top1",
+    "at_least": 0.02
+   },
+   "confidence": 0.15,
+   "pool": {
+    "claims_with_weight": 17259,
+    "effective_claims": 17079,
+    "largest_claim_share": 8.858725865991763e-05,
+    "full_loss_share": 1.0,
+    "draws_by_kind": {
+     "INST": 0.3989,
+     "SPLIT": 0.5177,
+     "CITE": 0.0834
+    },
+    "named_draws_by_kind": {
+     "INST": 0.0,
+     "SPLIT": 0.0,
+     "CITE": 0.0
+    }
+   },
+   "type": "theorem",
+   "share": 0.08,
+   "plan_draws_by_kind": {
+    "INST": 0.4291,
+    "SPLIT": 0.4262,
+    "CITE": 0.1447
+   }
+  }
+ }
+}

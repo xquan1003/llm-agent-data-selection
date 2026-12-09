@@ -1,0 +1,168 @@
+{
+ "weaknesses": {
+  "INST on older formulas in wide goals (k_from_end>=3, goal_width>=60): which formula/witness": {
+   "name": "INST on older formulas in wide goals (k_from_end>=3, goal_width>=60): which formula/witness",
+   "where_sql": "kind='INST' and k_from_end>=3 and goal_width>=60",
+   "compare_sql": "kind='INST' and k_from_end>=3 and goal_width<60",
+   "metric": "rank",
+   "explanation": "INST moves on older formulas are bad only in wide goals: rank 4.6 (median rank 172, nll 7.3, top1 7%) on 163 decisions vs ~1.0 rank, nll ~2.2 for older-formula INST in goals under 60 formulas. Both NAMED (rank 4.8-6.3) and helpers (2.3-4.9) show it. The slice moves with training (this line 5.65->4.62 over rounds 0-3, uniform 5.59->5.00), so concentrating draws there (old_inst rules are diluted over narrow goals that are already fine) should pay. Also kind_nll is still high for NAMED width>=200 (1.99).",
+   "confirm": {
+    "slice": {
+     "decisions": 248,
+     "groups": 79,
+     "value": 3.7525671784739827
+    },
+    "rest": {
+     "decisions": 268,
+     "groups": 86,
+     "value": 1.4010158002920932
+    },
+    "gap": 2.3515513781818895,
+    "gap_ci95": [
+     1.8144392909672515,
+     3.030172702819083
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.7525671784739827,
+    "comparison": 1.4010158002920932
+   }
+  },
+  "Helper CITE of hand-written lemmas outside the most-cited (non-synthetic, lemma_cites_all<=2000): which lemma": {
+   "name": "Helper CITE of hand-written lemmas outside the most-cited (non-synthetic, lemma_cites_all<=2000): which lemma",
+   "where_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic and lemma_cites_all<=2000",
+   "compare_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic and lemma_cites_all>2000",
+   "metric": "rank",
+   "explanation": "Helper-lemma proofs (BETA above all: rare hand-written cites at nll 7.8, rank 5.1) that cite a non-synthetic lemma cited <=2000 times: rank 4.25, nll 6.6, top1 8% vs rank 0.69, nll 1.9, top1 60% for frequently cited hand-written lemmas. Synthetic rare lemmas are already at rank ~2.1, so the gap is in the hand-written ones. The slice moves fast with training (this line 6.01->4.25 in 3 rounds, uniform 6.04->4.37 only by round 8), so more draws there should keep paying; it carries much of BETA CITE's 0.111 score part.",
+   "confirm": {
+    "slice": {
+     "decisions": 124,
+     "groups": 42,
+     "value": 3.9016136788997824
+    },
+    "rest": {
+     "decisions": 274,
+     "groups": 70,
+     "value": 0.8280922542511596
+    },
+    "gap": 3.073521424648623,
+    "gap_ci95": [
+     2.635610375971175,
+     3.5639876192435693
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.9016136788997824,
+    "comparison": 0.8280922542511596
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {},
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "Round 3 diagnosis. This line is well ahead of the uniform lines (score 1.35 against 1.82-2.05 on the confirm half; top1 +2.8 points). Almost all of the lead is in the choice of move kind: INST kind_nll is 0.05-0.22 against 0.37-1.6 for the uniform lines. The kinds are now close to calibrated (mean p_cite 0.104 against a CITE share of 0.108; only 2.4% of INST+SPLIT decisions have p_cite > 0.5). What is left of the score is mostly which move to pick inside the kind, on INST and CITE.\n\nTwo weaknesses submitted, both accepted:\n1. **INST on older formulas in wide goals** (`kind='INST' and k_from_end>=3 and goal_width>=60`), metric rank. On the confirm half the rank is 3.75 against 1.40 for older-formula INST in goals under 60 formulas (gap +2.35, interval [1.81, 3.03]). This explains why old_inst_x3 stays unclear: it spreads its draws over narrow goals that are already fine. The slice responds to training (this line 5.65→4.62, uniform 5.59→5.00 by round 3). NAMED at width ≥200 also still has kind_nll 1.99. Next step: narrow old_inst_x3 or old_inst_kind_x2 to goal_width >= 60.\n2. **Helper CITE of hand-written lemmas cited ≤2000 times** (`kind='CITE' and origin<>'NAMED' and not lemma_synthetic and lemma_cites_all<=2000`), metric rank. On the confirm half the rank is 3.90 against 0.83 for frequently cited hand-written lemmas (gap +3.07, interval [2.64, 3.56]). BETA carries most of it, and BETA CITE is a large score cell (0.111). The slice responds to training: this line went 6.01→4.25 in three rounds, while the uniform lines only reach 4.37 by round 8. The rare synthetic lemmas are already at rank about 2.1; the gap is in the hand-written ones. Next step: a focus rule on non-synthetic CITE in non-NAMED origins. It would replace part of mid_freq_cite, which went negative this round (-0.30, still unclear).\n\nRuled out or left alone:\n- **INST on recent formulas** (MEET INST in-kind rank about 1.15; NAMED wide-goal recent INST rank 2.8): bad, but flat under every model and every uniform seed through round 8. Training does not move it, so it is not a target for draws. The poor witness choice tracks `inst_feat_rank`, which cannot be used in a rule.\n- **CITE kind_nll** (NAMED CITE is flagged WORSE than uniform; helper CITE in goals ≥60 has 1.15): the model now gives CITE slightly less than its share (helper wide goals 5.1% against 6.3%; NAMED narrow goals 15.2% against 18.5%). By a rough estimate an adjust = false CITE push would cost the INST/SPLIT decisions about what it gains, so I did not submit it. Do not add CITE-kind rules; watch the old_inst_kind_x2 overshoot (p - share +0.008, interval above 0, still under the 1% limit).\n- **SPLIT on older formulas** (k_from_end>=3; kind_nll about 0.9, top1 67%): too few decisions (75 on the discover half), and it is already improving.\n- **NAMED hand-written CITE**: already covered by named_handwritten_cite_x2 (+0.58 rank, unclear but leaning positive).",
+  "B": "I dropped two kept rules that weren't working and added two narrower rules aimed at this round's two confirmed weaknesses.\n\n**Dropped**\n- **old_inst_x3**: its last two checks showed almost no effect (+0.086 rank, then +0.007, both unclear). Its draws were spread over older-formula INST in narrow goals, which the model already gets about right (rank around 1.4). Only wide goals are still weak (rank 3.75).\n- **mid_freq_cite_x2**: its last check went negative (-0.297 rank, unclear). Many of its draws went to synthetic lemmas, which are already at rank about 2.1.\n\n**New focus rules** (both logit-adjusted, so the choice between move kinds is left alone)\n1. **wide_old_inst_x4**: INST moves on older formulas (k_from_end ≥ 3) in goals of 60 or more formulas, drawn 4 times as often. The slice is at rank 3.75 against 1.40 for the same moves in narrower goals. It responds to training: this line went 5.65→4.62 over three rounds, the uniform lines 5.59→5.00. Its share of draws goes from 4.1% to 8.2%. Forecast: rank +0.25 against the same moves in goals under 60 formulas; confidence 0.35.\n2. **helper_handwritten_cite_x3**: helper-lemma proofs (all origins except NAMED) citing a hand-written lemma cited 2000 times or fewer, drawn 3 times as often. The slice is at rank 3.90 against 0.83 for often-cited hand-written lemmas. It moves fast with draws (6.01→4.25 in three rounds, a level the uniform lines only reach by round 8), and BETA CITE is a 0.111 part of the score. Its share of draws goes from 2.4% to 4.8%. Forecast: rank +0.3 against hand-written lemmas cited more than 2000 times; confidence 0.3.\n\n**Kept as they are**\n- **old_inst_kind_x2**: it overshoots only slightly (+0.008, under the 1% limit), so I left it. Watch it next round.\n- **named_wide_recent_inst_kind_x2**: INST still gets 3.5 points less probability than its share in those goals, so the push is still needed.\n- **named_handwritten_cite_x2**: +0.58 rank, unclear but leaning positive.\n- **rare_cite_x2.5** and **named_theorems_x3**: the script has already weakened both.\n\nI added no rule on choosing CITE as the move kind. The model now gives CITE about its share overall, and a push there would cost the INST and SPLIT decisions about what it gains. The one risk I'm accepting: the new CITE rule may shift a little probability toward CITE. Even so, NAMED CITE is under-predicted (kind_nll 1.135, worse than every uniform seed), so a small shift there would help rather than hurt.\n\nThe plan now has 6 focus rules, the maximum. Planned draws: INST 44.7%, SPLIT 42.2%, CITE 13.1%, all within the required minimums."
+ },
+ "focus_rules": {
+  "wide_old_inst_x4": {
+   "type": "focus",
+   "weakness": "INST on older formulas in wide goals (k_from_end>=3, goal_width>=60): which formula/witness",
+   "hypothesis": "Older-formula INST is only bad in wide goals (rank 3.75 vs 1.40 under 60 formulas on the confirm half). With many candidate formulas and witnesses the model must learn which old exists-formula to instantiate; the slice responds to training (5.65->4.62 here, uniform 5.59->5.00) but old_inst_x3 diluted its draws over narrow goals already solved. Concentrating 4x draws (logit-adjusted, so the kind prior is untouched) on the wide-goal cases should speed the in-kind learning. CLASS and MEET carry most of these decisions.",
+   "condition": {
+    "origin": null,
+    "kind": "INST",
+    "goal_width": [
+     60.0,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'INST' and coalesce(goal_width >= 60, false) and coalesce(k_from_end >= 3, false)",
+   "mult": 4.0,
+   "prediction": {
+    "slice_sql": "kind='INST' and k_from_end>=3 and goal_width>=60",
+    "compare_sql": "kind='INST' and k_from_end>=3 and goal_width<60",
+    "metric": "rank",
+    "at_least": 0.25
+   },
+   "adjust": true,
+   "confidence": 0.35,
+   "matched_share_before": 0.0413,
+   "plan_draws_by_kind": {
+    "INST": 0.458,
+    "SPLIT": 0.4341,
+    "CITE": 0.1079
+   },
+   "matched_share_after": 0.082
+  },
+  "helper_handwritten_cite_x3": {
+   "type": "focus",
+   "weakness": "Helper CITE of hand-written lemmas outside the most-cited (non-synthetic, lemma_cites_all<=2000): which lemma",
+   "hypothesis": "Helper proofs (BETA, EX, UNIQ, MEET) citing a hand-written lemma cited <=2000 times are at rank 3.90 vs 0.83 for frequently cited ones; each such lemma is seen rarely, and the slice moves fast with draws (6.01->4.25 in three rounds, a level uniform reaches only by round 8). Mined negatives now show the competing lemmas the model ranks high, so extra draws teach the lemma choice directly. Replaces mid_freq_cite_x2, which spent draws on synthetic lemmas already at rank ~2.1. BETA CITE is a 0.111 score cell. Logit-adjusted; the CITE kind is slightly under-predicted now, so a small leak toward CITE costs little.",
+   "condition": {
+    "origin": [
+     "ARGS",
+     "BETA",
+     "CLASS",
+     "DEF_AGREE",
+     "DEF_AXIOM",
+     "DEF_CLASS",
+     "DEF_FUNC",
+     "DEF_LIFT",
+     "DEF_TOTAL",
+     "DEF_UNFOLD",
+     "DEF_UNIQ",
+     "EX",
+     "FUNC",
+     "MEET",
+     "SUBST",
+     "UNIQ"
+    ],
+    "kind": "CITE",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     null,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     2000.0
+    ],
+    "lemma_synthetic": false
+   },
+   "condition_sql": "origin in ('ARGS', 'BETA', 'CLASS', 'DEF_AGREE', 'DEF_AXIOM', 'DEF_CLASS', 'DEF_FUNC', 'DEF_LIFT', 'DEF_TOTAL', 'DEF_UNFOLD', 'DEF_UNIQ', 'EX', 'FUNC', 'MEET', 'SUBST', 'UNIQ') and kind = 'CITE' and coalesce(lemma_cites_all <= 2000, false) and coalesce(lemma_synthetic = false, false)",
+   "mult": 3.0,
+   "prediction": {
+    "slice_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic and lemma_cites_all<=2000",
+    "compare_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic and lemma_cites_all>2000",
+    "metric": "rank",
+    "at_least": 0.3
+   },
+   "adjust": true,
+   "confidence": 0.3,
+   "matched_share_before": 0.0236,
+   "plan_draws_by_kind": {
+    "INST": 0.4472,
+    "SPLIT": 0.4219,
+    "CITE": 0.1309
+   },
+   "matched_share_after": 0.048
+  }
+ },
+ "theorem_rules": {}
+}

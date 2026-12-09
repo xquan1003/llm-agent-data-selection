@@ -1,0 +1,401 @@
+diff -ruN a/cpp/search/runtime.cc b/cpp/search/runtime.cc
+--- a/cpp/search/runtime.cc	2026-11-16 21:35:37
++++ b/cpp/search/runtime.cc	2026-11-16 21:35:37
+@@ -63,10 +63,22 @@
+         roots.push_back(x.root);
+         statements.insert(x.root.v);
+     }
++    // Local patch (11/16): "names:A\nB..." searches exactly those claims (a split file's test claims).
++    std::unordered_set<std::string> names;
++    const bool by_name = options_.claims.rfind("names:", 0) == 0;
++    if (by_name) {
++        size_t s = 6;
++        while (s <= options_.claims.size()) {
++            size_t e = options_.claims.find('\n', s);
++            if (e == std::string::npos) e = options_.claims.size();
++            if (e > s) names.insert(options_.claims.substr(s, e - s));
++            s = e + 1;
++        }
++    }
+     for (const auto& [i, proved] : order) {
+         const Export& x = lib.exports()[i];
+         Problem p{x.name, x.root, lemmas_.size(), statements.count(x.root.v) > 0};
+-        const bool selected = options_.claims == "all" || held_out(part, x.name);
++        const bool selected = by_name ? names.count(x.name) > 0 : options_.claims == "all" || held_out(part, x.name);
+         if (selected && (options_.restated || !p.restated) && todo_.size() < options_.max_problems)
+             todo_.push_back(problems_.size());
+         problems_.push_back(std::move(p));
+diff -ruN a/cpp/search/runtime.h b/cpp/search/runtime.h
+--- a/cpp/search/runtime.h	2026-11-16 21:35:37
++++ b/cpp/search/runtime.h	2026-11-16 21:35:37
+@@ -43,7 +43,7 @@
+ };
+ 
+ struct RuntimeOptions {
+-    std::string claims = "held-out";  // or "all"
++    std::string claims = "held-out";  // or "all", or "names:" and newline-separated claim names (local patch 11/16)
+     size_t max_problems = ~size_t{0};
+     bool restated = false;            // also search claims that restate a lemma
+     size_t parallel = 64;             // searches at once
+diff -ruN a/python/aifol/__init__.py b/python/aifol/__init__.py
+--- a/python/aifol/__init__.py	2026-11-16 21:35:37
++++ b/python/aifol/__init__.py	2026-11-16 21:35:37
+@@ -1,5 +1,8 @@
+ """ai-fol, Python side. The C++ core is aifol._core; scripts/build.sh builds it."""
+ 
+-from aifol._core import Export, ExportKind, Kind, Library, LoadError, Rejected
++try:  # hao patch: the C++ core is optional
++    from aifol._core import Export, ExportKind, Kind, Library, LoadError, Rejected
++except ImportError:
++    pass
+ 
+ __all__ = ["Export", "ExportKind", "Kind", "Library", "LoadError", "Rejected"]
+diff -ruN a/python/aifol/data/examples.py b/python/aifol/data/examples.py
+--- a/python/aifol/data/examples.py	2026-11-16 21:35:37
++++ b/python/aifol/data/examples.py	2026-11-16 21:35:37
+@@ -50,8 +50,42 @@
+     compile_plan, payload, subgraph, tag)
+ 
+ 
++_SPLIT: set[tuple[str, str]] | None = None
++
++
++def _split_file() -> set[tuple[str, str]] | None:
++    """Local patch (11/16): AIFOL_SPLIT=split.tsv[.gz] (cs224v eval/build_split.py) replaces
++    the hash split; AIFOL_SPLIT_COLUMN picks the column (default our_split; mentor_split is the hash
++    split again; agent_split also holds out diag and select). Every value but "train" is held out of
++    training and searched by --claims held-out. Claims missing from the file train."""
++    global _SPLIT
++    import os
++    path = os.environ.get("AIFOL_SPLIT")
++    if not path:
++        return None
++    if _SPLIT is None:
++        import csv, gzip
++        col = os.environ.get("AIFOL_SPLIT_COLUMN", "our_split")
++        with (gzip.open(path, "rt", encoding="utf-8") if path.endswith(".gz")
++              else open(path, encoding="utf-8")) as f:
++            r = csv.DictReader(f, delimiter="\t")
++            assert col in r.fieldnames, f"{path}: no column {col!r} in {r.fieldnames}"
++            _SPLIT = {(row["part"], row["claim"]) for row in r if row[col] not in ("train", "")}
++        print(f"AIFOL_SPLIT: {len(_SPLIT)} held-out claims from {path} ({col})", flush=True)
++    return _SPLIT
++
++
++def held_out_names(part: str) -> set[str] | None:
++    """Local patch (11/16): the test claims of `part` under AIFOL_SPLIT, or None without it."""
++    split = _split_file()
++    return None if split is None else {c for p, c in split if p == part}
++
++
+ def held_out(part: str, claim: str, every: int = 20) -> bool:
+-    """Whether a claim is in the test split: one in `every`, by name."""
++    """Whether a claim is in the test split: one in `every`, by name (or as AIFOL_SPLIT says)."""
++    split = _split_file()
++    if split is not None:
++        return (part, claim) in split
+     return zlib.crc32(f"{part}/{claim}".encode()) % every == 0
+ 
+ 
+@@ -281,6 +315,7 @@
+         width = np.diff(self.goal_offsets)
+ 
+         names = t.claims["name"].to_pylist()
++        self.claim_names = names  # local patch (11/15): for --claims
+         ok = np.array([o == "ok" for o in t.claims["outcome"].to_pylist()])
+         test = np.array([held_out(self.name, n) for n in names])
+         choosable = (self.move == MoveKind.INST) | (self.move == MoveKind.SPLIT) | (self.move == MoveKind.CITE)
+@@ -304,7 +339,11 @@
+         r, first, count = self.rows[split]
+         if not len(first):
+             return np.zeros(0, dtype=np.int64)
+-        c = rng.integers(0, len(first), n)
++        w = getattr(self, "claim_weight", None)  # hao patch: per-claim sampling weights (train only)
++        if w is not None and split == "train":
++            c = rng.choice(len(first), n, p=w)
++        else:
++            c = rng.integers(0, len(first), n)
+         return r[first[c] + (rng.random(n) * count[c]).astype(np.int64)]
+ 
+     def all_rows(self, split: str) -> np.ndarray:
+diff -ruN a/python/aifol/search/run.py b/python/aifol/search/run.py
+--- a/python/aifol/search/run.py	2026-11-16 21:35:37
++++ b/python/aifol/search/run.py	2026-11-16 21:35:37
+@@ -27,7 +27,7 @@
+ import torch
+ 
+ from aifol import _core
+-from aifol.data.examples import held_out
++from aifol.data.examples import held_out, held_out_names
+ from aifol.model.policy import Policy
+ from aifol.search.rank import PolicyRanker, UniformRanker, run, runtime_formulas
+ 
+@@ -57,7 +57,11 @@
+     t0 = time.perf_counter()
+     kw = {} if args.max is None else {"max_problems": args.max}
+     uniform = args.policy in ("uniform", "cpp-uniform")
+-    rt = _core.Runtime(args.unit, args.part, claims=args.claims, restated=args.restated, parallel=args.parallel,
++    claims = args.claims
++    if claims == "held-out" and held_out_names(args.part) is not None:  # local patch (11/16): AIFOL_SPLIT
++        claims = "names:" + "\n".join(sorted(held_out_names(args.part)))
++        print(f"AIFOL_SPLIT: {len(held_out_names(args.part))} test claims in {args.part}", flush=True)
++    rt = _core.Runtime(args.unit, args.part, claims=claims, restated=args.restated, parallel=args.parallel,
+                        budget=args.budget, mix=0.0 if uniform else args.mix, **kw)
+     stats = {}
+     if args.policy == "cpp-uniform":
+diff -ruN a/python/aifol/train/supervised.py b/python/aifol/train/supervised.py
+--- a/python/aifol/train/supervised.py	2026-11-16 21:35:37
++++ b/python/aifol/train/supervised.py	2026-11-16 21:35:37
+@@ -19,6 +19,7 @@
+ from __future__ import annotations
+ 
+ import argparse
++import gc
+ import json
+ import math
+ import queue
+@@ -65,7 +66,10 @@
+     kinds is passed over until it has them."""
+ 
+     def __init__(self, dirs: list[Path], weights: np.ndarray, rng: np.random.Generator, max_width: int,
+-                 cache: Path | None):
++                 cache: Path | None, allowed: dict | None = None,
++                 claim_w: dict | None = None):
++        self._allowed = allowed  # local patch (11/15): part name -> claim names training may use
++        self._claim_w = claim_w  # hao patch: part name -> {claim name: weight}
+         self._q: queue.Queue = queue.Queue(maxsize=1)
+         self._dirs, self._w, self._rng, self._max_width, self._cache = dirs, weights, rng, max_width, cache
+         self._ready: set[Path] = set()
+@@ -79,12 +83,58 @@
+             d = self._dirs[ready[self._rng.choice(len(ready), p=w)]]
+             t = time.perf_counter()
+             part = Part(d, max_width=self._max_width, cache=self._cache)
++            if self._allowed is not None:
++                restrict(part, self._allowed.get(part.name, set()))
++            if self._claim_w is not None:  # hao patch
++                apply_weights(part, self._claim_w.get(part.name, {}))
+             self._q.put((part, time.perf_counter() - t))
+ 
+     def next(self) -> tuple[Part, float]:
+         return self._q.get()
+ 
+ 
++def read_weights(path: Path) -> dict[str, dict[str, float]]:
++    """hao patch: tsv(.gz) with columns part, claim, weight."""
++    import csv, gzip
++    out: dict[str, dict[str, float]] = defaultdict(dict)
++    with (gzip.open(path, "rt", encoding="utf-8") if str(path).endswith(".gz")
++          else open(path, encoding="utf-8")) as f:
++        for row in csv.DictReader(f, delimiter="\t"):
++            w = float(row["weight"])
++            if w > 0:
++                out[row["part"]][row["claim"]] = w
++    return out
++
++
++def apply_weights(part: Part, w: dict[str, float]) -> None:
++    """hao patch: keep the train claims with a positive weight; Part.sample draws them by weight."""
++    r, _, _ = part.rows["train"]
++    keep = np.array([part.claim_names[c] in w for c in part.claim[r]], dtype=bool)
++    r = r[keep]
++    claims, first, count = np.unique(part.claim[r], return_index=True, return_counts=True)
++    part.rows["train"] = (r, first, count)
++    p = np.array([w[part.claim_names[c]] for c in claims], dtype=np.float64)
++    part.claim_weight = p / p.sum() if len(p) else None
++
++
++def read_claims(path: Path) -> dict[str, set[str]]:
++    """Local patch (11/15): a file of PART/CLAIM lines, the claims training may sample."""
++    out: dict[str, set[str]] = defaultdict(set)
++    for line in path.read_text().split():
++        part, claim = line.split("/", 1)
++        out[part].add(claim)
++    return out
++
++
++def restrict(part: Part, names: set[str]) -> None:
++    """Local patch (11/15): keep only the named claims in the train split."""
++    r, _, _ = part.rows["train"]
++    keep = np.array([part.claim_names[c] in names for c in part.claim[r]], dtype=bool)
++    r = r[keep]
++    claims, first, count = np.unique(part.claim[r], return_index=True, return_counts=True)
++    part.rows["train"] = (r, first, count)
++
++
+ @torch.no_grad()
+ def evaluate(model: Policy, parts: list[Part], decisions: int, batch: int, rng: np.random.Generator,
+              num_fixed: int) -> dict:
+@@ -115,6 +165,20 @@
+     return out
+ 
+ 
++def write_samples(path: Path, samples: list, claim_of: dict) -> None:
++    """hao patch: every decision training drew: step, part, decision row, claim, move kind."""
++    import pyarrow as pa, pyarrow.parquet as pq
++    if not samples:
++        return
++    step = np.concatenate([np.full(len(r), s, dtype=np.int32) for s, _, r in samples])
++    part = [p for _, p, r in samples for _ in range(len(r))]
++    row = np.concatenate([r for _, _, r in samples])
++    claim = [claim_of[p][2][int(claim_of[p][0][x])] for _, p, r in samples for x in r]
++    move = np.concatenate([claim_of[p][1][r] for _, p, r in samples]).astype(np.int8)
++    pq.write_table(pa.table({"step": step, "part": pa.array(part).dictionary_encode(), "row": row,
++                             "claim": claim, "move": move}), path, compression="zstd")
++
++
+ def main() -> None:
+     ap = argparse.ArgumentParser()
+     ap.add_argument("--traces", type=Path, required=True)
+@@ -141,6 +205,15 @@
+     ap.add_argument("--inst-context", action="store_true", help="INST features relative to the decision's")
+     ap.add_argument("--sampled-softmax", action="store_true",
+                     help="weight sampled candidates by what they stand for (aifol.model.policy.loss_and_ranks)")
++    ap.add_argument("--claims", type=Path, help="local patch: file of PART/CLAIM lines; train only on these")
++    ap.add_argument("--init", type=Path, help="local patch: checkpoint to continue from (model, and optimizer if saved)")
++    ap.add_argument("--weights", type=Path, help="hao patch: tsv(.gz) of part, claim, weight")
++    ap.add_argument("--schedule-steps", type=int, default=0,
++                    help="hao patch: horizon of the lr schedule (0: --steps)")
++    ap.add_argument("--schedule-offset", type=int, default=0,
++                    help="hao patch: steps already done on the schedule")
++    ap.add_argument("--no-sample-log", action="store_true", help="hao patch: do not write samples.parquet")
++    ap.add_argument("--save-every", type=int, default=0, help="hao patch: extra checkpoints every N steps")
+     ap.add_argument("--cache", type=Path, default=Path("data/cache"),
+                     help="where parts keep what they compute once (aifol.data.examples.Part)")
+     args = ap.parse_args()
+@@ -154,11 +227,24 @@
+     dirs = part_dirs(args.traces)
+     vocab = primitive_vocabulary(dirs)
+     claims = np.array([ipc.open_file(d / "claims.arrow").read_all().num_rows for d in dirs], dtype=np.float64)
++    allowed = read_claims(args.claims) if args.claims else None
++    if allowed is not None:  # parts in proportion to their selected claims; parts with none are left out
++        claims = np.array([len(allowed.get(d.name, ())) for d in dirs], dtype=np.float64)
++        dirs = [d for d, c in zip(dirs, claims) if c > 0]
++        claims = claims[claims > 0]
++        print(f"--claims: {int(claims.sum())} claims in {len(dirs)} parts", flush=True)
++    claim_w = read_weights(args.weights) if args.weights else None  # hao patch
++    all_dirs = dirs
++    if claim_w is not None:  # parts in proportion to the sum of their claims' weights
++        claims = np.array([sum(claim_w.get(d.name, {}).values()) for d in dirs], dtype=np.float64)
++        dirs = [d for d, c in zip(dirs, claims) if c > 0]
++        claims = claims[claims > 0]
++        print(f"--weights: {sum(len(v) for v in claim_w.values())} claims in {len(dirs)} parts", flush=True)
+     # Evaluation parts: spread over the corpus, fixed for the run.
+     if args.eval:
+         eval_dirs = [args.traces / n for n in args.eval]
+     else:
+-        ready = [d for d in dirs if has_lemma_kinds(d)]
++        ready = [d for d in all_dirs if has_lemma_kinds(d)]  # hao patch: the same parts whatever trains
+         eval_dirs = [ready[i] for i in np.linspace(0, len(ready) - 1, args.eval_parts).astype(int)]
+     eval_parts = [Part(d, max_width=args.max_width, cache=args.cache) for d in eval_dirs]
+     print(f"{len(dirs)} parts, primitives {vocab}, evaluating on {[p.name for p in eval_parts]}", flush=True)
+@@ -166,30 +252,67 @@
+     model = Policy(vocab, dim=args.dim, hidden=args.hidden, layers=args.layers, num_fixed=args.num_fixed,
+                    seed=args.seed, recency=args.recency, inst_context=args.inst_context).to(dev)
+     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / args.warmup) * (
+-        0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1.0, s / args.steps)))))
+-    loader = Loader(dirs, claims, np.random.default_rng(args.seed + 1), args.max_width, args.cache)
++    if args.init:
++        ck = torch.load(args.init, map_location="cpu", weights_only=False)
++        model.load_state_dict(ck["model"])
++        if "opt" in ck:
++            opt.load_state_dict(ck["opt"])
++            for g in opt.param_groups:
++                g["lr"] = args.lr
++                g["initial_lr"] = args.lr
++        print(f"--init: continuing from {args.init} (step {ck.get('step')})", flush=True)
++    horizon, off = args.schedule_steps or args.steps, args.schedule_offset  # hao patch
++    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + off + 1) / args.warmup) * (
++        0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1.0, (s + off) / horizon)))))
++    loader = Loader(dirs, claims, np.random.default_rng(args.seed + 1), args.max_width, args.cache, allowed, claim_w)
+ 
+     log = (args.run / "log.jsonl").open("a")
+     evals = (args.run / "eval.jsonl").open("a")
+     part, load_s = loader.next()
+     acc: dict[str, list] = defaultdict(list)
++    samples: list = []  # hao patch: (step, part, decision rows)
++    claim_of: dict[str, tuple] = {}
+     t_last = time.perf_counter()
+     for step in range(1, args.steps + 1):
+         if (step - 1) % args.visit == 0 and step > 1:
++            part = None  # memory patch: free the old part before taking the next
++            gc.collect()
++            torch.cuda.empty_cache()
+             part, load_s = loader.next()
+         rows = part.sample(rng, args.batch, "train")
+         if not len(rows):
+             continue
+         batch = build_batch(part, rows, rng, num_fixed=args.num_fixed)
++        if not args.no_sample_log:  # hao patch
++            if part.name not in claim_of:
++                claim_of[part.name] = (part.claim, part.move, part.claim_names)
++            samples.append((step, part.name, np.asarray(rows, dtype=np.int64)))
+         perm = torch.randperm(args.num_fixed, device=dev)
+-        logits = model(batch, perm)
+-        loss, rank = loss_and_ranks(logits, batch, weighted=args.sampled_softmax)
+-        opt.zero_grad(set_to_none=True)
+-        loss.backward()
+-        gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+-        opt.step()
++        try:  # memory patch
++            logits = model(batch, perm)
++            loss, rank = loss_and_ranks(logits, batch, weighted=args.sampled_softmax)
++            opt.zero_grad(set_to_none=True)
++            loss.backward()
++            gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
++            opt.step()
++        except RuntimeError as e:
++            if "out of memory" not in str(e).lower():
++                raise
++            logits = loss = rank = None
++            opt.zero_grad(set_to_none=True)
++            gc.collect()
++            torch.cuda.empty_cache()
++            if samples and samples[-1][0] == step:
++                samples.pop()
++            acc["oom_skipped"].append(step)
++            print(json.dumps({"step": step, "skipped": "out of memory", "part": part.name,
++                              "nodes": batch.plan.num_nodes, "width": int(batch.goal_pos.shape[1])}), flush=True)
++            sched.step()
++            continue
+         sched.step()
++        if torch.cuda.is_available() and torch.cuda.memory_reserved() > 10 * 2**30:
++            del logits
++            torch.cuda.empty_cache()
+         acc["loss"].append(loss.item())
+         acc["gnorm"].append(gnorm.item())
+         acc["nodes"].append(batch.plan.num_nodes)
+@@ -200,12 +323,20 @@
+             rec = {"step": step, "loss": float(np.mean(acc["loss"])), "gnorm": float(np.mean(acc["gnorm"])),
+                    "lr": sched.get_last_lr()[0], "s_per_step": (now - t_last) / args.log_every,
+                    "nodes": float(np.mean(acc["nodes"])), "part": part.name, "part_load_s": round(load_s, 1)}
++            if torch.cuda.is_available():  # memory patch
++                rec["gpu_peak_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
++                rec["oom_skipped"] = len(acc["oom_skipped"])
++                torch.cuda.reset_peak_memory_stats()
+             rec.update({f"top1_{k}": float(np.mean(acc[k])) for k in KINDS.values() if acc[k]})
+             log.write(json.dumps(rec) + "\n")
+             log.flush()
+             print(json.dumps(rec), flush=True)
+             acc.clear()
+             t_last = now
++        if args.save_every and step % args.save_every == 0 and step % args.eval_every and step != args.steps:
++            torch.save({"model": model.state_dict(), "vocab": vocab, "args": vars(args), "step": step,
++                        "opt": opt.state_dict()}, args.run / f"model-{step}.pt")  # hao patch
++            write_samples(args.run / "samples.parquet", samples, claim_of)
+         if step % args.eval_every == 0 or step == args.steps:
+             t = time.perf_counter()
+             res = evaluate(model, eval_parts, args.eval_decisions, args.eval_batch, np.random.default_rng(0),
+@@ -214,9 +345,11 @@
+             evals.write(json.dumps(res) + "\n")
+             evals.flush()
+             print("eval", json.dumps(res), flush=True)
+-            state = {"model": model.state_dict(), "vocab": vocab, "args": vars(args), "step": step}
++            state = {"model": model.state_dict(), "vocab": vocab, "args": vars(args), "step": step,
++                     "opt": opt.state_dict()}
+             torch.save(state, args.run / "model.pt")
+             torch.save(state, args.run / f"model-{step}.pt")  # each evaluation's, to compare later
++            write_samples(args.run / "samples.parquet", samples, claim_of)  # hao patch
+             t_last = time.perf_counter()
+ 
+ 

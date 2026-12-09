@@ -1,0 +1,5 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF-AC.AC18_AC19,MEET_6b8c8bfd50cdfa4c_2_K_N,0,0,budget,1000,1067,32.180,0,30173
+ZF-AC.AC18_AC19,MEET_eb90bde7069fdcb8_0_K_N,0,0,budget,1000,1186,32.363,0,30174
+ZF-AC.AC18_AC19,MEET_535b6506db076d92_C_K_N,0,0,budget,1000,1034,32.523,0,30177
+ZF-AC.AC18_AC19,AC18_AC19.lemma1_1,0,0,budget,1000,1158,32.441,0,30178

@@ -1,0 +1,4 @@
+part,claim,proved,checked,why,expansions,goals,seconds,decisions,lemmas
+ZF.Bin.2,Bin.neg_integ_of_Min,0,0,budget,1000,1027,47.996,0,59887
+ZF.Bin.2,MEET_6b012dd1524eb49c_C_K_N,0,0,budget,1000,1104,47.998,0,60014
+ZF.Bin.2,Bin.add_integ_of_left,0,0,budget,1000,1089,47.618,0,60015

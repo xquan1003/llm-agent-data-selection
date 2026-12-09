@@ -1,0 +1,170 @@
+{
+ "weaknesses": {
+  "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead": {
+   "name": "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead",
+   "where_sql": "kind in ('INST','SPLIT') and k_from_end >= 3",
+   "compare_sql": "kind in ('INST','SPLIT') and k_from_end = 0",
+   "metric": "kind_nll",
+   "explanation": "When the proof instantiates or splits a formula that is 3+ formulas back from the newest, the model puts most of its mass on CITE (top_kind CITE in ~75% of such decisions; kind_nll ~4-7 vs ~0.2-0.3 for moves on the newest formula). Helper INST with k_from_end>=3 alone carries ~0.31 of kind_nll score (0.51 total of a 2.20 score). Uniform training does not fix it: kind_nll on helper slice 5.49 at round 0 -> 4.83 at round 8; NAMED slice 2.59 -> 4.95 (worse).",
+   "confirm": {
+    "slice": {
+     "decisions": 626,
+     "groups": 117,
+     "value": 4.888274395189403
+    },
+    "rest": {
+     "decisions": 5984,
+     "groups": 156,
+     "value": 0.11043529423193962
+    },
+    "gap": 4.777839100957463,
+    "gap_ci95": [
+     3.776945213797884,
+     5.843655801680673
+    ]
+   },
+   "confirm_rank": {
+    "slice": 2.6259425582798728,
+    "comparison": 0.6560056802452555
+   }
+  },
+  "INST on an old formula: in-kind rank worse than the symbolic baseline": {
+   "name": "INST on an old formula: in-kind rank worse than the symbolic baseline",
+   "where_sql": "kind = 'INST' and k_from_end >= 3",
+   "compare_sql": "kind = 'INST' and k_from_end = 0",
+   "metric": "rank",
+   "explanation": "Among INST candidates, the model ranks the proof's instance of an old formula (3+ back) far worse than an instance of the newest one: mean ln(1+rank_in_kind) 3.5 vs 1.7 (helpers 2.2 vs 1.2, NAMED 6.5 vs 2.4). For old formulas it is even worse than the inst_closes_w symbolic baseline (helper ic=1: 1.82 vs 1.16; NAMED: 6.09 vs 3.13), while it beats that baseline on newest-formula INSTs. Uniform training does move this slice (3.54 -> 2.93 over rounds 0-8, while k=0 stays flat at 1.74), so more examples of it can pay off; the slice is ~16% of INST decisions but ~0.6 of the score (nll ~9.8).",
+   "confirm": {
+    "slice": {
+     "decisions": 516,
+     "groups": 113,
+     "value": 3.120013211479694
+    },
+    "rest": {
+     "decisions": 2584,
+     "groups": 156,
+     "value": 1.516756836672821
+    },
+    "gap": 1.6032563748068729,
+    "gap_ci95": [
+     1.3545470400142317,
+     1.899829504784653
+    ]
+   },
+   "confirm_rank": {
+    "slice": 3.120013211479694,
+    "comparison": 1.516756836672821
+   }
+  }
+ },
+ "rules": {},
+ "pilots": {},
+ "smoke": {
+  "inst_old_formula_kindfix": {
+   "s_per_step": 1.6698475599987432,
+   "gpu_peak_gb": 6.44,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 77,
+   "ok": true,
+   "why": null
+  },
+  "split_old_formula_kindfix": {
+   "s_per_step": 1.6318383799982257,
+   "gpu_peak_gb": 4.32,
+   "oom_skipped": 0,
+   "records": 3,
+   "steps": 30,
+   "seconds": 75,
+   "ok": true,
+   "why": null
+  }
+ },
+ "allocation": null,
+ "rejected": [],
+ "dropped": [],
+ "summaries": {
+  "A": "I found one large weakness and submitted it as two accepted cards. Both cover INST (and SPLIT) moves on an OLD formula, k_from_end >= 3. CITE, NAMED INST on the newest formula and goal width are ruled out as targets.\n\n1) Picking the wrong move kind (kind_nll), INST/SPLIT with k_from_end >= 3, compared with k_from_end = 0. Confirm half: 4.89 vs 0.11, gap +4.78, interval [3.78, 5.84], 626 decisions in 117 theorem groups.\n- Helper INST with k_from_end >= 3 is only 216 decisions but carries about 0.51 of the 2.20 score, 0.31 of it from picking the wrong kind. The model's first choice is CITE in 93% of the MEET cases and about 75% overall.\n- Uniform training does not fix it: kind_nll on the helper slice goes 5.49 to 4.83 over rounds 0-8, and on the NAMED slice it gets worse, 2.59 to 4.95.\n- This is a measured kind bias, so it is the case for an adjust=false INST/SPLIT k_from_end >= 3 rule. That rule pushes against the CITE leak seen in the v4 attempt rather than adding to it, but other kinds will pay something.\n\n2) Ranking within INST (rank), INST with k_from_end >= 3, compared with k_from_end = 0. Confirm half: 3.12 vs 1.52, gap +1.60, interval [1.36, 1.90].\n- On newest-formula INSTs the model beats the symbolic baseline (inst_feat_rank). On old formulas it is worse than that baseline: helpers 1.82 vs 1.16, NAMED 6.09 vs 3.13 (decisions with one closing literal).\n- Uniform training does improve this slice (rank 3.54 to 2.93) while k = 0 stays flat at about 1.74, so more examples can pay off. Under uniform sampling the slice is only about 16% of INST draws.\n- The v4 attempt's logit-adjusted k_from_end >= 3 x4 rule came out unclear because the CITE leak masked it. Pairing it with the adjust=false treatment, and with no CITE upweighting, should avoid that.\n\nRuled out:\n- **CITE:** I did not submit a CITE weakness. Helper CITE carries about 0.47 of the score but uniform training already improves it steadily: frequent lemmas (cites_all >= 100) go from rank 1.77 to 0.91, rare ones from 6.2 to 3.9. The v4 attempt showed that CITE upweighting leaks probability out of INST and SPLIT.\n- **NAMED INST on the newest formula:** it is bad on wide goals (rank 3.1 at width 150+) and uniform training does not move it, but it carries only about 0.19 of the score. The model already beats the symbolic baseline there, so I saw no clear lever beyond a theorem-weight rule.\n- **Goal width for INST on the newest formula:** it only shows the expected difficulty gradient.\n- **SPLIT:** it is nearly solved; only SPLIT with k_from_end >= 3 is weak, and weakness 1 covers it.\n\nFor stage B, the sizes to plan around: helper INST with k_from_end >= 3 is about 0.51 of the score and NAMED about 0.11. Keep CITE draws at about their uniform share (draws were 9.5% CITE, 49.7% SPLIT, 40.9% INST).",
+  "B": "I added two rules for next round. Both target the confirmed weakness where the model picks CITE instead of instantiating or splitting a formula 3 or more back (k_from_end >= 3). Both are adjust=false on purpose: they should teach a higher prior for those moves to correct that measured kind bias.\n\n1) **inst_old_formula_kindfix:** INST with k_from_end >= 3, drawn 4x as often within their theorems. These decisions go from 6.6% to 15.9% of draws.\n   - Why: on this slice the model picks the wrong move kind badly (kind_nll about 4.4–4.9, against about 0.1 for moves on the newest formula). Uniform training does not fix that over rounds 0–8. Helper INST with k >= 3 is about 0.5 of the 2.2 score.\n   - Prediction: kind_nll on the slice improves at least 0.4 more than under the uniform lines; confidence 0.55.\n\n2) **split_old_formula_kindfix:** SPLIT with k_from_end >= 3, drawn 5x as often. These decisions go from 1.5% to 4.2% of draws.\n   - Why: kind_nll here is about 3.3, and uniform training only brings it to about 2.6 by round 8.\n   - Prediction: kind_nll on the slice improves at least 0.3 more than under the uniform lines; confidence 0.4.\n\nDraws by kind become INST 45.6%, SPLIT 46.0%, CITE 8.4%, all within the minimum shares. I did not upweight CITE: the v4 attempt showed it pulls probability away from INST and SPLIT. I added no theorem rules, because `pool` has no column for old-formula moves to target them by theorem. The main risk is that old-formula INST candidates gain probability in goals where another move is right. That probability is small there, so I expect the cost to be a few hundredths of a nat, well below the expected gain on the slice. Next round, check this in the move-kind table: kind_nll for CITE and for INST on the newest formula."
+ },
+ "focus_rules": {
+  "inst_old_formula_kindfix": {
+   "type": "focus",
+   "weakness": "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead",
+   "hypothesis": "On INST moves that act on a formula 3+ back, the model puts most of its mass on CITE: kind_nll is about 4.4 on discover and 4.9 on confirm, against about 0.1 for k=0 moves. Uniform training does not fix this (4.4 at round 0, 4.9 at round 8). Helper INST with k>=3 is about 0.5 of a 2.2 score. Under uniform sampling these decisions are only about 6.6% of draws. Drawing them 4x as often within their theorems, without logit adjustment, deliberately teaches a higher prior for old-formula INST candidates, which counters the measured bias toward CITE. More examples should also help the in-kind rank, which uniform training does move (3.54 to 2.93). Expected cost: some mass moves onto old-formula INST candidates in other goals. That mass is small there, so the cost should be a few hundredths of a nat, against roughly 1 nat or more gained on the slice. No CITE upweighting, so no v4-style leak.",
+   "condition": {
+    "origin": null,
+    "kind": "INST",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'INST' and coalesce(k_from_end >= 3, false)",
+   "mult": 4.0,
+   "prediction": {
+    "slice_sql": "kind = 'INST' and k_from_end >= 3",
+    "metric": "kind_nll",
+    "at_least": 0.4
+   },
+   "adjust": false,
+   "confidence": 0.55,
+   "matched_share_before": 0.0657,
+   "plan_draws_by_kind": {
+    "INST": 0.4691,
+    "SPLIT": 0.445,
+    "CITE": 0.0858
+   },
+   "matched_share_after": 0.1591
+  },
+  "split_old_formula_kindfix": {
+   "type": "focus",
+   "weakness": "INST/SPLIT on an old formula (k_from_end >= 3): model picks CITE instead",
+   "hypothesis": "SPLIT on a formula 3+ back has kind_nll about 3.3 at round 0, against about 0.05-0.2 for SPLIT overall. Uniform training only brings it to about 2.6 by round 8. These moves are rare: about 1.6% of uniform draws. A 5x, non-adjusted reweighting gives the model more examples and a higher prior that splitting an old conjunction is right instead of citing. Draws freed from other moves are small (all SPLIT falls about 0.6 points in the preview).",
+   "condition": {
+    "origin": null,
+    "kind": "SPLIT",
+    "goal_width": [
+     null,
+     null
+    ],
+    "k_from_end": [
+     3.0,
+     null
+    ],
+    "lemma_cites_all": [
+     null,
+     null
+    ],
+    "lemma_synthetic": null
+   },
+   "condition_sql": "kind = 'SPLIT' and coalesce(k_from_end >= 3, false)",
+   "mult": 5.0,
+   "prediction": {
+    "slice_sql": "kind = 'SPLIT' and k_from_end >= 3",
+    "metric": "kind_nll",
+    "at_least": 0.3
+   },
+   "adjust": false,
+   "confidence": 0.4,
+   "matched_share_before": 0.0145,
+   "plan_draws_by_kind": {
+    "INST": 0.4565,
+    "SPLIT": 0.4599,
+    "CITE": 0.0836
+   },
+   "matched_share_after": 0.0418
+  }
+ },
+ "theorem_rules": {}
+}

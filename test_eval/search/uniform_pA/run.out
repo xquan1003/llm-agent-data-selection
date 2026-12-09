@@ -1,0 +1,74 @@
+agent_split=test: 2625 claims in 105 parts; policy uniform, budget 1000
+  FOL: cached
+  ZF.ZF_Base: cached
+  ZF.upair: cached
+  ZF.Bool: cached
+  ZF.pair: cached
+  ZF.equalities: cached
+  ZF.equalities.2: cached
+  ZF.func: cached
+  ZF.Perm: cached
+  ZF.QPair: cached
+  ZF-ex.Commutation: cached
+  ZF.WF: cached
+  ZF-Induct.Acc: cached
+  ZF.Order: cached
+  ZF.Order.2: exit 0, 16 claims, 27 s
+  ZF.Ordinal: exit 0, 68 claims, 64 s
+  ZF.Nat: exit 0, 4 claims, 11 s
+  ZF.OrdQuant: exit 0, 15 claims, 23 s
+  ZF.Epsilon: exit 0, 26 claims, 34 s
+  ZF.Finite: exit 0, 2 claims, 7 s
+  ZF.OrderArith: exit 0, 2 claims, 9 s
+  ZF.OrderArith.3: exit 0, 20 claims, 37 s
+  ZF.OrderType: exit 0, 15 claims, 34 s
+  ZF.OrderType.2: exit 0, 72 claims, 105 s
+  ZF.Cardinal: exit 0, 58 claims, 96 s
+  ZF-AC.AC_Equiv: exit 0, 30 claims, 61 s
+  ZF-AC.AC18_AC19: exit 0, 4 claims, 18 s
+  ZF-AC.AC17_AC1: exit 0, 115 claims, 207 s
+  ZF.Univ: exit 0, 35 claims, 76 s
+  ZF-Coind.Language: exit 0, 1 claims, 11 s
+  ZF-Coind.Types: exit 0, 23 claims, 56 s
+  ZF-Coind.Static: exit 0, 2 claims, 13 s
+  ZF-IMP.Com: exit 0, 28 claims, 82 s
+  ZF-IMP.Com.2: exit 0, 8 claims, 40 s
+  ZF-IMP.Com.3: exit 0, 7 claims, 37 s
+  ZF-Induct.Comb: exit 0, 21 claims, 73 s
+  ZF-Induct.Datatypes: exit 0, 16 claims, 44 s
+  ZF-Induct.Datatypes.2: exit 0, 1 claims, 21 s
+  ZF-Induct.Ntree: exit 0, 23 claims, 59 s
+  ZF-Induct.PropLog: exit 0, 108 claims, 260 s
+  ZF-Resid.Redex: exit 0, 21 claims, 75 s
+  ZF-Resid.Redex.2: exit 0, 26 claims, 90 s
+  ZF.Arith: exit 0, 24 claims, 73 s
+  ZF: exit 0, 10 claims, 53 s
+  ZF-Induct.Binary_Trees: exit 0, 2 claims, 19 s
+  ZF-Resid.Substitution: exit 0, 5 claims, 39 s
+  ZF-Resid.Residuals: exit 0, 2 claims, 33 s
+  ZF-Resid.Reduction: exit 0, 6 claims, 32 s
+  ZF-ex.Ramsey: exit 0, 22 claims, 81 s
+  ZF.ArithSimp: exit 0, 39 claims, 134 s
+  ZF-ex.Primes: exit 0, 16 claims, 73 s
+  ZF.CardinalArith: exit 0, 101 claims, 308 s
+  ZF-AC.AC16_lemmas: exit 0, 4 claims, 39 s
+  ZF-AC.AC16_WO4: exit 0, 13 claims, 71 s
+  ZF-AC.AC16_WO4.2: exit 0, 1 claims, 30 s
+  ZF-AC.DC: exit 0, 4 claims, 36 s
+  ZF-AC.DC.2: exit 0, 62 claims, 219 s
+  ZF-AC.WO2_AC16: exit 0, 62 claims, 224 s
+  ZF-AC.WO2_AC16.2: exit 0, 37 claims, 146 s
+  ZF-AC.WO6_WO1: exit 0, 168 claims, 546 s
+  ZF-Induct.Mutil: exit 0, 14 claims, 72 s
+  ZF-ex.Group: exit 0, 2 claims, 38 s
+  ZF-ex.Group.4: exit 0, 9 claims, 68 s
+  ZF-ex.Group.5: exit 0, 1 claims, 39 s
+  ZF-ex.Group.6: exit 0, 1 claims, 37 s
+  ZF-ex.Ring: exit 0, 16 claims, 91 s
+  ZF.Int: exit 0, 4 claims, 43 s
+  ZF.Int.2: exit 0, 10 claims, 64 s
+  ZF.Int.4: exit 0, 6 claims, 52 s
+  ZF-AC.WO1_WO7: exit 0, 15 claims, 80 s
+  ZF-ex.Limit: exit 0, 38 claims, 158 s
+exit 143, 77 min, policy uniform, budget 1000, jobs 1, parallel 8, args: --search-args --prior 2,1,2 --prior-dedup
+peak used RAM (GB): 18 of 23

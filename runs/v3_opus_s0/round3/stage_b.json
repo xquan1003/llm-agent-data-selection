@@ -1,0 +1,503 @@
+{
+ "model": "claude-opus-5-5",
+ "api_options": {
+  "thinking": {
+   "type": "adaptive",
+   "display": "summarized"
+  },
+  "output_config": {
+   "effort": "high"
+  },
+  "cache_control": {
+   "type": "ephemeral"
+  }
+ },
+ "system": "You are part of an automated training loop for a small neural network (3.2M parameters) that guides proof search in first-order logic over set theory. The network sees a goal (a list of formulas, of which one must be shown) and scores every legal move:\n- INST(k, v): formula k is \"exists x. ...\"; put variable v for x.\n- SPLIT(k): formula k is \"A and B\"; prove the two sides separately.\n- CITE(l): bring in lemma l from the library of the current theory file (often thousands of lemmas).\nTraining shows it decisions taken from human proofs (a goal and the move the human proof made there) and can only afford to see about 1% of the 60 million available decisions. Your job is to help decide WHICH decisions it sees. You cannot change the model, the code or the hyperparameters. You only use the tools you are given. Scripts check everything you submit on data you cannot see, and they, not you, compute every number that is kept.\nTheorems have an `origin`: NAMED is a theorem a person wrote in Isabelle/ZF; the others (MEET, BETA, SUBST, CLASS, ARGS, EX, UNIQ, FUNC, BOX, DEF_*) are helper lemmas the translation to first-order logic generated. The final test counts NAMED theorems, so weaknesses on NAMED theorems matter most. Every theorem lives in a `part` (an Isabelle theory file such as 'ZF.Ordinal') of a `session` (ZF, ZF-Induct, ZF-ex, ZF-AC, ZF-Resid, ZF-Coind, ZF-IMP, IFOL, FOL).\n\nSTAGE B: RULES. You are given weakness cards (confirmed on held-back data), the base plan (rules a script has already kept for the next round, from earlier rounds' checks) and the ledger of earlier rounds.\nColumns of `pool` (one row per theorem of the training pool; usable in weight_sql):\n- part, session, origin, part_depth: as in diag.\n- decisions: decisions in the proof; usable: trainable decisions (INST + SPLIT + CITE; CUT is never trained); n_inst, n_split, n_cite, n_cut: decisions of each kind in the proof. NOTE: in `pool` these count the proof's own moves, while in `diag` n_inst and n_cite count the legal candidates of one goal.\n- part_lemmas: lemmas in the theorem's part, i.e. how many CITE candidates its goals have (diag's n_cite there).\n- tree_depth: depth of the proof tree; root_width: formulas in the first goal; max_width: in the widest goal.\n- lemmas_cited: distinct lemmas the proof cites; synthetic_cites: CITE moves of schema instances; min_lemma_freq: of the lemmas the proof cites, the smallest number of times proofs of the part cite it (null when it cites nothing).\n- style, n_methods, prf_lines, assumes, iff, eq, quant, stmt_len: from the Isabelle source, NAMED theorems only (null otherwise).\n- group_kind: 'named', 'private' (a helper used by one named theorem), 'shared' (by several), 'def', 'orphan'; n_users: named theorems whose proofs use the helper.\n- times_sampled: decisions training has drawn from this theorem so far.\nUse coalesce() for the null columns. Table `lemma` as in stage A. Table `weakness`: name, where_sql, metric.\n\nFor each weakness that the base plan does not already cover and that you think more of some training data could fix, write a sampling rule:\n- hypothesis: why the model is weak there, and why more of the favoured decisions should help;\n- weight_sql: an SQL expression over the columns of `pool` giving each theorem a non-negative weight. Training draws theorems in proportion to it. Example: `case when origin = 'NAMED' and n_cite > 0 then 4.0 else 1.0 end`;\n- every decision of a drawn theorem is trained, with the loss over all its candidate moves. A rule cannot draw only one move kind (kind_weights are switched off in this line). Earlier lines tried CITE-only and INST-only draws: they raised the ranking inside that kind but taught the model to put probability on CITE in the SPLIT and INST decisions of the same theorems (NAMED SPLIT top1 0.98 -> 0.84 in two rounds, with the loss restricted to the drawn kind's candidates), and fewer decisions were right overall. A rule that favours theorems with many CITE decisions also trains their SPLIT and INST decisions, which keeps the choice between kinds in place. The accepted card shows which kinds the rule draws (draws_by_kind, named_draws_by_kind);\n- prediction: what a script will measure on the diagnosis set (confirm half) after the next round: slice_sql over diag's static columns (the decisions the rule should improve), a metric (rank, top1, top10 or kind_nll) and at_least. With rank or kind_nll, at_least is how much more the slice's value will fall than that of its comparison decisions (the other decisions of the slice's move kinds), as a positive number; with top1 or top10 it is the value the slice will reach. Prefer rank when the slice's top1 is near 0: a few hundred decisions cannot show a change of top1 from 0. Optionally a guard: another slice, a metric and max_drop (the largest worsening you accept, in that metric: a rise for rank and kind_nll, a fall for top1 and top10). The weakness card gives the slice's current values (confirm and confirm_rank). A prediction that cannot fail is useless; one you do not believe is dishonest. The check judges the rule in the metric of its prediction and calls it effective only if its slice improves, relative to its comparison, by at least 0.3 in rank, 0.03 in top1/top10 or 0.1 in kind_nll, with the interval on the better side of 0; a forecast below that forecasts that the rule will not be confirmed;\n- confidence: your probability, from 0 to 1, that after the next round the script's check judges the rule effective. Base it on evidence (what slice_history shows earlier rounds' draws did to this kind of decision, how directly the rule reaches the decisions, the pilots), not on how much you like the idea. A rule you give at least 0.7 is protected from noise: when its first check is unclear it keeps its full share for one more round, and you cannot withdraw it this round unless a measurement shows harm (to change your mind, resubmit it with a lower confidence and say why). Nothing protects a rule judged harmful. Your record is kept and shown to you: for every rule, the confidence you gave and what its first check said. If at least 3 of your high-confidence rules have been checked and fewer than 50% of them were effective, the protection stops. Honest, calibrated numbers are what earn it.\nThe script accepts a rule only if at least 200 pool theorems get draws, no theorem gets more than 1% of the rule's draws, and the rule is not uniform sampling. It then trains 30 steps with the rule to check memory and speed, and refuses a rule that needs more than 24 GB of GPU memory or runs more than 1.5x slower than the last round (rules that favour very large proofs do).\nAt most 2 new rules per round, and their prediction slices may not overlap by more than 20% on the diagnosis set, so that the check can tell which rule did what. Do not resubmit a rule of the base plan.\nRules may use only pool attributes: the diagnosis theorems are not in the pool. The weakness is on decisions, the rule is on theorems: check with query_pool how many pool theorems your rule favours and that they do contain the kind of decision you want.\nThere is no pilot gate: an accepted rule goes into the next round with at most 20% of the draws, and that round's training is its test. After it, a script compares on the confirm half how your prediction's metric on its slice changed against its comparison decisions (95% interval over theorem groups) and decides whether the rule stays: an effective rule is confirmed and kept in later rounds, an unclear one gets another round (two with high confidence) and then a smaller share, a harmful one is dropped. The script also runs the kind check after every round: per origin and move kind, top1 among all moves and kind_nll. When a cell gets clearly worse (top1 down by at least 0.02, or kind_nll up by at least 0.1, interval excluding 0), every rule whose full-loss draws reach that origin is judged harmful_guard and its share halved. While a cell is still clearly worse than under the round-0 model, the script moves 10% of the uniform share to uniform sampling inside that origin's theorems (natural mix of move kinds), until the check is clean. Before you conclude that choosing data cannot fix a weakness, look the slice up with slice_history: an earlier round's plan may already have moved it; and compare it with the table of what each training run drew (in the first message), to see whether more draws of a kind of decision moved its slice before.\nYou have 40 tool calls. Call finish with a summary of your hypotheses.",
+ "tools": [
+  "query_pool",
+  "slice_history",
+  "submit_rule",
+  "drop_rule",
+  "finish"
+ ],
+ "first_message": "Weakness cards:\n{\n \"NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT\": {\n  \"name\": \"NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT\",\n  \"where_sql\": \"origin='NAMED' and kind='INST' and goal_width>=300\",\n  \"compare_sql\": \"not (origin='NAMED' and kind='INST' and goal_width>=300) and kind in ('INST')\",\n  \"metric\": \"top10\",\n  \"explanation\": \"In hand-written theorems, INST decisions taken deep into long proofs, where the goal has 300+ formulas (and so tens of thousands of INST candidates), get top10 0.09 / top1 0.01, against top10 0.48 / top1 0.13 for other NAMED INST decisions. The kind choice falls apart there: kind_nll is about 1.0 to 2.3 for the newest existential when goal_width>=300, against 0.08 to 0.19 below that. The model's first choice is CITE (or SPLIT) in about 140 of these decisions. Helper INST in equally wide goals still gets top1 0.24, and NAMED SPLIT/CITE in wide goals are fine, so this belongs to NAMED INST. This is the cell the kind check marks as harmed (NAMED INST kind_nll +0.14), and slice_history shows the slice's nll rising 6.40 -> 6.98 over the rounds while narrower NAMED INST improved. Compared like with like, against NAMED INST with goal_width<300.\",\n  \"confirm\": {\n   \"slice\": {\n    \"decisions\": 218,\n    \"groups\": 57,\n    \"value\": 0.14220183486238533\n   },\n   \"rest\": {\n    \"decisions\": 2898,\n    \"groups\": 154,\n    \"value\": 0.7077294685990339\n   },\n   \"gap\": -0.5655276337366485,\n   \"gap_ci95\": [\n    -0.61861382950238,\n    -0.5033583227352004\n   ]\n  },\n  \"confirm_rank\": {\n   \"slice\": 3.4901716778347742,\n   \"comparison\": 1.5889470469136464\n  }\n },\n \"NAMED CITE of a real (non-synthetic) library lemma\": {\n  \"name\": \"NAMED CITE of a real (non-synthetic) library lemma\",\n  \"where_sql\": \"kind='CITE' and origin='NAMED' and not lemma_synthetic\",\n  \"compare_sql\": \"not (kind='CITE' and origin='NAMED' and not lemma_synthetic) and kind in ('CITE')\",\n  \"metric\": \"rank\",\n  \"explanation\": \"The NAMED CITE weakness from round 0 is not covered by any rule now (named_cite_sqrt was dropped as harmful), and it sits almost entirely in citations of real library lemmas, not translation-generated schema instances. Discover: rank 4.73, top1 0.04, top10 0.23, median rank 151, against 2.6 rank for all other CITE decisions. Helper CITEs of non-synthetic lemmas get 2.16, and synthetic CITEs in NAMED proofs get 3.3. The gap holds when lemma frequency is controlled for (lemma_cites_part 10-1000: NAMED 2.1 to 3.8 against helper 1.1 to 2.9) and with candidate counts about the same (n_cite ~45k to 55k on both sides). slice_history: the slice improved under untargeted training (6.7 -> 4.6), but the comparison improved too (4.1 -> 2.6), so the gap stays at about 2.\",\n  \"confirm\": {\n   \"slice\": {\n    \"decisions\": 235,\n    \"groups\": 109,\n    \"value\": 4.612710863537953\n   },\n   \"rest\": {\n    \"decisions\": 562,\n    \"groups\": 116,\n    \"value\": 2.670755058043998\n   },\n   \"gap\": 1.9419558054939552,\n   \"gap_ci95\": [\n    1.4820483855551356,\n    2.3510466136281463\n   ]\n  },\n  \"confirm_rank\": {\n   \"slice\": 4.612710863537953,\n   \"comparison\": 2.670755058043998\n  }\n }\n}\n\nKind check, previous round's model -> this round's (confirm half; top1 among all moves, and kind_nll = -ln P(the move's kind); change = after minus before, 95% interval over theorem groups):\norigin | kind | decisions | top1 change | kind_nll change | harmed\nNAMED | INST | 871 | +0.005 [-0.016, +0.026] | +0.136 [+0.039, +0.249] | YES\nNAMED | SPLIT | 861 | +0.001 [-0.002, +0.005] | +0.004 [-0.017, +0.042] | no\nNAMED | CITE | 348 | +0.006 [-0.016, +0.029] | -0.110 [-0.280, +0.036] | no\nhelper | INST | 2245 | +0.012 [-0.005, +0.026] | +0.027 [-0.036, +0.094] | no\nhelper | SPLIT | 2754 | +0.009 [+0.004, +0.014] | -0.103 [-0.148, -0.070] | no\nhelper | CITE | 449 | +0.042 [-0.012, +0.094] | -0.017 [-0.094, +0.085] | no\n\nKind check, round-0 model -> this round's (confirm half; top1 among all moves, and kind_nll = -ln P(the move's kind); change = after minus before, 95% interval over theorem groups):\norigin | kind | decisions | top1 change | kind_nll change | harmed\nNAMED | INST | 871 | +0.016 [-0.012, +0.044] | +0.224 [+0.067, +0.398] | YES\nNAMED | SPLIT | 861 | +0.014 [+0.005, +0.025] | +0.008 [-0.025, +0.061] | no\nNAMED | CITE | 348 | +0.052 [+0.030, +0.078] | -0.829 [-1.139, -0.552] | no\nhelper | INST | 2245 | +0.021 [+0.004, +0.037] | -0.367 [-0.581, -0.188] | no\nhelper | SPLIT | 2754 | +0.001 [-0.003, +0.006] | +0.003 [-0.037, +0.045] | no\nhelper | CITE | 449 | +0.107 [+0.056, +0.152] | -0.166 [-0.252, -0.083] | no\n\nRepair in the next round's plan: NAMED (a cell is harmed when top1 fell by at least 0.02 or kind_nll rose by at least 0.1, the interval excluding 0)\n\nThe base plan:\n(empty: the next round is uniform unless new rules are added)\n\nYour record of confidence:\n4 rules checked once; mean confidence given 0.41, share judged effective 0.00, Brier score 0.177 (0 is perfect). Rules given at least 0.7: 0, of them effective: 0. Protection of high confidence: on.\n\nWhat each training run drew, by origin and move kind:\ntraining | NAMED INST | NAMED SPLIT | NAMED CITE | helper INST | helper SPLIT | helper CITE | draws\nround 1 | 19.27% | 15.52% | 5.56% | 24.16% | 30.09% | 5.40% | 63968\nround 2 | 14.23% | 12.11% | 4.38% | 28.14% | 35.06% | 6.07% | 64000\nround 3 | 9.33% | 7.85% | 2.75% | 32.77% | 40.08% | 7.21% | 64000\n\nLedger of earlier rounds:\n[\n {\n  \"round\": 0,\n  \"overview_discover_named\": [\n   {\n    \"kind\": \"CITE\",\n    \"n\": 291,\n    \"top1\": 0.0,\n    \"top10\": 0.041237113402061855,\n    \"median_rank\": 1079.0,\n    \"nll\": 13.177243435915393,\n    \"rank\": 6.519952587139575\n   },\n   {\n    \"kind\": \"INST\",\n    \"n\": 862,\n    \"top1\": 0.08120649651972157,\n    \"top10\": 0.382830626450116,\n    \"median_rank\": 17.0,\n    \"nll\": 4.981334571771998,\n    \"rank\": 2.9974430560947054\n   },\n   {\n    \"kind\": \"SPLIT\",\n    \"n\": 795,\n    \"top1\": 0.9723270440251572,\n    \"top10\": 0.9987421383647799,\n    \"median_rank\": 0.0,\n    \"nll\": 0.09984673314124533,\n    \"rank\": 0.02107335266552839\n   }\n  ],\n  \"weaknesses\": {\n   \"INST on an older existential (not the newest formula)\": {\n    \"where_sql\": \"kind='INST' and k_from_end>0\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 3.155960963310424,\n    \"confirm_gap\": 1.6392041266376032\n   },\n   \"CITE in hand-written (NAMED) theorems\": {\n    \"where_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 6.528891793384942,\n    \"confirm_gap\": 3.5489539891510744\n   },\n   \"INST on newest existential where the symbolic closing-literal baseline misleads\": {\n    \"where_sql\": \"kind='INST' and k_from_end=0 and inst_feat_rank>=100\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 2.8011436342681133,\n    \"confirm_gap\": 1.1937805743461958\n   },\n   \"Helper-lemma CITE of a lemma that is not among the part's very frequent ones\": {\n    \"where_sql\": \"kind='CITE' and origin<>'NAMED' and lemma_cites_part<200\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 3.9645141319072295,\n    \"confirm_gap\": 2.415709131832456\n   }\n  },\n  \"rules\": {\n   \"named_cite_sqrt\": {\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"at_least\": 0.4,\n     \"guard\": {\n      \"slice_sql\": \"kind='CITE' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3\n     }\n    }\n   },\n   \"named_deep_inst\": {\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"at_least\": 0.3,\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3\n     }\n    }\n   }\n  },\n  \"pilots\": {},\n  \"checks_of_the_rules_it_trained_with\": {},\n  \"kind_check_harmed\": null,\n  \"repair_draws_in_its_plan\": null,\n  \"plan_for_the_next_round\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"share\": 0.2,\n    \"since\": 0,\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"confidence\": 0.55,\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"share\": 0.15,\n    \"since\": 0,\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\"\n   }\n  }\n },\n {\n  \"round\": 1,\n  \"overview_discover_named\": [\n   {\n    \"kind\": \"CITE\",\n    \"n\": 291,\n    \"top1\": 0.06872852233676977,\n    \"top10\": 0.2542955326460481,\n    \"median_rank\": 161.0,\n    \"nll\": 8.837024660044928,\n    \"rank\": 4.615757970344748\n   },\n   {\n    \"kind\": \"INST\",\n    \"n\": 862,\n    \"top1\": 0.08932714617169374,\n    \"top10\": 0.37470997679814383,\n    \"median_rank\": 18.0,\n    \"nll\": 4.945952893409817,\n    \"rank\": 2.8228787090128105\n   },\n   {\n    \"kind\": \"SPLIT\",\n    \"n\": 795,\n    \"top1\": 0.9937106918238994,\n    \"top10\": 0.9949685534591195,\n    \"median_rank\": 0.0,\n    \"nll\": 0.058026209417379127,\n    \"rank\": 0.007656320411210449\n   }\n  ],\n  \"weaknesses\": {\n   \"Helper-lemma INST on an older existential: model picks CITE instead of INST\": {\n    \"where_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n    \"metric\": \"nll\",\n    \"confirm_slice\": 7.951003623008728,\n    \"confirm_gap\": 5.171194020207746\n   },\n   \"SPLIT on an older conjunction (not the newest formula)\": {\n    \"where_sql\": \"kind='SPLIT' and k_from_end>0\",\n    \"metric\": \"top1\",\n    \"confirm_slice\": 0.6651162790697674,\n    \"confirm_gap\": -0.32811901504787966\n   },\n   \"NAMED INST on the newest existential: wrong kind and poor top1\": {\n    \"where_sql\": \"kind='INST' and k_from_end=0 and origin='NAMED'\",\n    \"metric\": \"top1\",\n    \"confirm_slice\": 0.10825439783491204,\n    \"confirm_gap\": -0.1349092538268465\n   }\n  },\n  \"rules\": {\n   \"helper_small_split_beta\": {\n    \"weakness\": \"SPLIT on an older conjunction (not the newest formula)\",\n    \"hypothesis\": \"The model learned a recency prior: act on the newest formula, otherwise CITE. Older-conjunction SPLITs are rare under uniform sampling because uniform draws are dominated by huge NAMED/CLASS proofs where only ~4% of SPLITs are on older formulas; in proofs with claim_tree_depth<30 it is ~15%, 30-100 ~6%. The worst cell is BETA (top1 0.43 vs ~0.8 elsewhere), and BETA's older SPLITs are almost all in proofs of depth<100. Drawing small/medium helper proofs (BETA x3, other non-MEET helpers x1, sqrt(n_split); ~33k theorems that uniform has barely sampled, 0.4 decisions each so far) enriches older-SPLIT examples several-fold with the full loss, so the model sees goals where the right move is SPLIT on a non-newest conjunction rather than a CITE, while also keeping the newest-SPLIT/INST/CITE kind choice in place. Untargeted training already moved the slice 0.55->0.68 (discover) in one round, so the slice is movable. NAMED is excluded so the rule is not exposed to the NAMED kind-check repair.\",\n    \"weight_sql\": \"case when origin='BETA' and n_split>0 and tree_depth<100 then 3*sqrt(n_split) when origin not in ('NAMED','BETA','MEET') and n_split>0 and tree_depth<100 then sqrt(n_split) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='SPLIT' and k_from_end>0\",\n     \"metric\": \"top1\",\n     \"at_least\": 0.71,\n     \"guard\": {\n      \"slice_sql\": \"kind='SPLIT' and k_from_end=0 and origin<>'NAMED'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.02\n     }\n    }\n   },\n   \"meet_inst_small\": {\n    \"weakness\": \"Helper-lemma INST on an older existential: model picks CITE instead of INST\",\n    \"hypothesis\": \"Helper older-existential INST decisions are ranked fine among INST moves but lose to CITE (kind_nll ~4.4, top1 ~0.11). Over half of them (115/216 on discover) are in MEET proofs, and 99 of those in proofs with claim_tree_depth<100, where ~17% of MEET INST decisions act on an older existential. MEET has 41k such theorems that uniform sampling has barely touched (0.42 decisions each), because uniform draws are dominated by the large NAMED/CLASS proofs. Drawing them with sqrt(n_inst) weight (full loss, ~40% INST / 52% SPLIT / 9% CITE decisions) multiplies the training examples where the right move is INST on a non-newest formula against competing CITEs, which should shift kind probability toward INST in these goals and raise top1 among all moves. Last round the slice's top1 already doubled (0.056->0.111 discover) with the comparison flat, so it is movable; the risk is that MEET newest INST (in the comparison) gains as much.\",\n    \"weight_sql\": \"case when origin='MEET' and n_inst>0 and tree_depth<100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"prediction\": {\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n     \"metric\": \"top1\",\n     \"at_least\": 0.15,\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and k_from_end=0 and origin='MEET'\",\n      \"metric\": \"top1\",\n      \"max_drop\": 0.03\n     }\n    }\n   }\n  },\n  \"pilots\": {},\n  \"checks_of_the_rules_it_trained_with\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful_guard\",\n    \"why\": \"the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.174 [+0.045, +0.303]), where this rule's draws are trained with the loss over all moves\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful_guard\",\n    \"why\": \"the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.174 [+0.045, +0.303]), where this rule's draws are trained with the loss over all moves\"\n   }\n  },\n  \"kind_check_harmed\": [\n   \"NAMED INST: kind_nll +0.174 [+0.045, +0.303]\"\n  ],\n  \"repair_draws_in_its_plan\": {\n   \"NAMED\": 0.1\n  },\n  \"plan_for_the_next_round\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"share\": 0.1,\n    \"since\": 0,\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"confidence\": 0.55,\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"share\": 0.075,\n    \"since\": 0,\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\"\n   },\n   \"meet_inst_small\": {\n    \"status\": \"trial\",\n    \"share\": 0.15,\n    \"since\": 1,\n    \"weakness\": \"Helper-lemma INST on an older existential: model picks CITE instead of INST\",\n    \"weight_sql\": \"case when origin='MEET' and n_inst>0 and tree_depth<100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin<>'NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"Helper older-existential INST decisions are ranked fine among INST moves but lose to CITE (kind_nll ~4.4, top1 ~0.11). Over half of them (115/216 on discover) are in MEET proofs, and 99 of those in proofs with claim_tree_depth<100, where ~17% of MEET INST decisions act on an older existential. MEET has 41k such theorems that uniform sampling has barely touched (0.42 decisions each), because uniform draws are dominated by the large NAMED/CLASS proofs. Drawing them with sqrt(n_inst) weight (full loss, ~40% INST / 52% SPLIT / 9% CITE decisions) multiplies the training examples where the right move is INST on a non-newest formula against competing CITEs, which should shift kind probability toward INST in these goals and raise top1 among all moves. Last round the slice's top1 already doubled (0.056->0.111 discover) with the comparison flat, so it is movable; the risk is that MEET newest INST (in the comparison) gains as much.\"\n   },\n   \"helper_small_split_beta\": {\n    \"status\": \"trial\",\n    \"share\": 0.12,\n    \"since\": 1,\n    \"weakness\": \"SPLIT on an older conjunction (not the newest formula)\",\n    \"weight_sql\": \"case when origin='BETA' and n_split>0 and tree_depth<100 then 3*sqrt(n_split) when origin not in ('NAMED','BETA','MEET') and n_split>0 and tree_depth<100 then sqrt(n_split) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='SPLIT' and k_from_end>0\",\n    \"confidence\": 0.4,\n    \"hypothesis\": \"The model learned a recency prior: act on the newest formula, otherwise CITE. Older-conjunction SPLITs are rare under uniform sampling because uniform draws are dominated by huge NAMED/CLASS proofs where only ~4% of SPLITs are on older formulas; in proofs with claim_tree_depth<30 it is ~15%, 30-100 ~6%. The worst cell is BETA (top1 0.43 vs ~0.8 elsewhere), and BETA's older SPLITs are almost all in proofs of depth<100. Drawing small/medium helper proofs (BETA x3, other non-MEET helpers x1, sqrt(n_split); ~33k theorems that uniform has barely sampled, 0.4 decisions each so far) enriches older-SPLIT examples several-fold with the full loss, so the model sees goals where the right move is SPLIT on a non-newest conjunction rather than a CITE, while also keeping the newest-SPLIT/INST/CITE kind choice in place. Untargeted training already moved the slice 0.55->0.68 (discover) in one round, so the slice is movable. NAMED is excluded so the rule is not exposed to the NAMED kind-check repair.\"\n   }\n  }\n },\n {\n  \"round\": 2,\n  \"overview_discover_named\": [\n   {\n    \"kind\": \"CITE\",\n    \"n\": 291,\n    \"top1\": 0.058419243986254296,\n    \"top10\": 0.2542955326460481,\n    \"median_rank\": 130.0,\n    \"nll\": 9.371294733175297,\n    \"rank\": 4.49731249562616\n   },\n   {\n    \"kind\": \"INST\",\n    \"n\": 862,\n    \"top1\": 0.09860788863109049,\n    \"top10\": 0.38979118329466356,\n    \"median_rank\": 17.0,\n    \"nll\": 4.739757332613739,\n    \"rank\": 2.7852464282707468\n   },\n   {\n    \"kind\": \"SPLIT\",\n    \"n\": 795,\n    \"top1\": 0.989937106918239,\n    \"top10\": 0.9937106918238994,\n    \"median_rank\": 0.0,\n    \"nll\": 0.07558864437559115,\n    \"rank\": 0.005017589995678333\n   }\n  ],\n  \"weaknesses\": {\n   \"NAMED INST on the newest existential in goals with many variables (nv>=15)\": {\n    \"where_sql\": \"kind='INST' and k_from_end=0 and origin='NAMED' and nv>=15\",\n    \"metric\": \"rank\",\n    \"confirm_slice\": 2.456619193538494,\n    \"confirm_gap\": 0.848385313451441\n   },\n   \"Helper INST/SPLIT on a formula 3+ positions back: model picks CITE instead\": {\n    \"where_sql\": \"kind in ('INST','SPLIT') and k_from_end>=3 and origin<>'NAMED'\",\n    \"metric\": \"top1\",\n    \"confirm_slice\": 0.09343936381709742,\n    \"confirm_gap\": -0.5709793901970324\n   }\n  },\n  \"rules\": {},\n  \"pilots\": {},\n  \"checks_of_the_rules_it_trained_with\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"verdict\": \"unclear\",\n    \"why\": \"no clear change: -0.280 [-0.564, -0.004] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0)\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"verdict\": \"unclear\",\n    \"why\": \"no clear change: +0.048 [-0.096, +0.193] (effective needs an improvement of at least 0.3 in rank, with the interval on the better side of 0)\"\n   },\n   \"meet_inst_small\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful\",\n    \"why\": \"the slice got worse relative to its comparison: -0.043 [-0.083, -0.010] top1\"\n   },\n   \"helper_small_split_beta\": {\n    \"status\": \"trial\",\n    \"verdict\": \"harmful\",\n    \"why\": \"the slice got worse relative to its comparison: -0.082 [-0.154, -0.016] top1\"\n   }\n  },\n  \"kind_check_harmed\": [\n   \"helper SPLIT: kind_nll +0.122 [+0.072, +0.184]\"\n  ],\n  \"repair_draws_in_its_plan\": {\n   \"helper\": 0.1\n  },\n  \"plan_for_the_next_round\": {\n   \"named_cite_sqrt\": {\n    \"status\": \"trial\",\n    \"share\": 0.1,\n    \"since\": 0,\n    \"weakness\": \"CITE in hand-written (NAMED) theorems\",\n    \"weight_sql\": \"case when origin='NAMED' and n_cite>0 then sqrt(n_cite) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n    \"confidence\": 0.55,\n    \"hypothesis\": \"NAMED CITE decisions are only ~5.5% of uniform draws (3.2M of 58.8M usable) and cite a diverse set of lemmas, while helper CITEs are dominated by a few very frequent lemmas the model has memorised. Rank is poor even for frequently cited lemmas in NAMED proofs, so the model has simply not seen enough NAMED goal->lemma pairs. Drawing only CITE decisions from all 5900 NAMED theorems (sqrt(n_cite) weight, so smaller proofs and their lemmas get represented, not just the huge ones; goal-width profile same as uniform) roughly quadruples NAMED CITE exposure and should lower the slice's rank more than helper CITEs (whose share falls slightly). Risk: lemma-specific learning may not transfer to held-out theorems citing different lemmas; there is no earlier round to calibrate on.\"\n   },\n   \"named_deep_inst\": {\n    \"status\": \"trial\",\n    \"share\": 0.075,\n    \"since\": 0,\n    \"weakness\": \"INST on an older existential (not the newest formula)\",\n    \"weight_sql\": \"case when origin='NAMED' and n_inst>0 and tree_depth>=100 then sqrt(n_inst) else 0 end\",\n    \"kind_weights\": null,\n    \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n    \"confidence\": 0.35,\n    \"hypothesis\": \"The older-existential weakness is concentrated in NAMED proofs (discover: NAMED older INST rank 6.1, top10 0.03, vs helper older ~2.1); 76 of the 128 are no-op re-instantiations typical of the long NAMED proofs. Pool attributes cannot select older-existential decisions directly, but slice_history shows they are ~15-17% of NAMED INST in proofs with claim_tree_depth>=100 and only ~5% in shallower ones, vs ~10% of helper INST. Drawing only INST decisions from deep NAMED proofs (~4400 theorems, sqrt(n_inst) weight) roughly doubles NAMED INST exposure and enriches the recency-violating cases, so the model can learn when an old existential is reused; the slice has the most room so should fall more than the other INST decisions. Uncertain because the comparison (other INST, incl. NAMED newest INST) is also helped by the same draws.\"\n   }\n  }\n },\n {\n  \"check_at_the_start_of_this_round\": {\n   \"rules\": {\n    \"named_cite_sqrt\": {\n     \"status\": \"trial\",\n     \"verdict\": \"harmful\",\n     \"why\": \"the slice got worse relative to its comparison: +0.278 [+0.006, +0.557]\"\n    },\n    \"named_deep_inst\": {\n     \"status\": \"trial\",\n     \"verdict\": \"harmful_guard\",\n     \"why\": \"the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.136 [+0.039, +0.249]), where this rule's draws are trained with the loss over all moves\"\n    }\n   },\n   \"carried_over\": [\n    \"named_cite_sqrt: dropped, harmful\",\n    \"named_deep_inst: share halved to 0.037: the kind check found the choice between move kinds worse (NAMED INST: kind_nll +0.136 [+0.039, +0.249]), where this rule's draws are trained with the loss over all moves\",\n    \"named_deep_inst: share 0.037 is below 0.05, dropped\"\n   ],\n   \"confidence_record\": {\n    \"rules\": 4,\n    \"mean_confidence\": 0.4125,\n    \"effective_share\": 0.0,\n    \"brier\": 0.176875,\n    \"high_confidence\": {\n     \"rules\": 0,\n     \"effective\": 0\n    },\n    \"protection\": true\n   },\n   \"predictions\": {\n    \"named_cite_sqrt\": {\n     \"before\": {\n      \"value\": 4.711473931817153,\n      \"decisions\": 348\n     },\n     \"measured\": {\n      \"value\": 4.449398016703967,\n      \"decisions\": 348\n     },\n     \"held\": false,\n     \"share\": 0.1,\n     \"slice_sql\": \"kind='CITE' and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"predicted_at_least\": 0.4,\n     \"effect\": 0.2776685054926796,\n     \"ci95\": [\n      0.005599146975597103,\n      0.5565261401182641\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='CITE' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3,\n      \"change\": -0.5397444206058589,\n      \"held\": true\n     }\n    },\n    \"named_deep_inst\": {\n     \"before\": {\n      \"value\": 4.993778230714024,\n      \"decisions\": 132\n     },\n     \"measured\": {\n      \"value\": 4.897206542606743,\n      \"decisions\": 132\n     },\n     \"held\": false,\n     \"share\": 0.075,\n     \"slice_sql\": \"kind='INST' and k_from_end>0 and origin='NAMED'\",\n     \"metric\": \"rank\",\n     \"predicted_at_least\": 0.3,\n     \"effect\": -0.06465032898248255,\n     \"ci95\": [\n      -0.23112688919862925,\n      0.09547230913484017\n     ],\n     \"guard\": {\n      \"slice_sql\": \"kind='INST' and origin<>'NAMED'\",\n      \"metric\": \"rank\",\n      \"max_drop\": 0.3,\n      \"change\": -0.045747307553192895,\n      \"held\": true\n     }\n    }\n   },\n   \"rollback\": false\n  }\n }\n]",
+ "log": [
+  {
+   "turn": 1,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 4,
+    "output_tokens": 748,
+    "cache_creation_input_tokens": 17637,
+    "cache_read_input_tokens": 0
+   },
+   "seconds": 8.4,
+   "thinking": "I'm starting by going through the data, with 40 tool calls in mind, so I want to be efficient. The NAMED share of draws seems to be falling across rounds, from about 19% down to 9% for NAMED INST. I'm also checking whether the round 3 draws were roughly uniform, and whether training draws theorems in proportion to their weight.\n\nI'm checking whether the NAMED theorems are underrepresented simply because there are so many helper theorems competing for draws. The earlier figure, roughly 5.5% of uniform draws, suggests the NAMED share is small relative to the full pool. Round 3's lower share, with deep-inst and cite rates set where they are, may explain why NAMED INST kind_nll went up. My working idea is to draw NAMED theorems with large max_width and full loss to strengthen wide-goal instantiation. I'll query the pool next."
+  },
+  {
+   "turn": 1,
+   "call": 1,
+   "tool": "query_pool",
+   "input": {
+    "query": "select origin='NAMED' as named, count(*), sum(usable), sum(n_inst), sum(n_split), sum(n_cite), sum(times_sampled), sum(case when max_width>=300 then 1 else 0 end) wide, sum(case when max_width>=300 then n_inst else 0 end) wide_inst from pool group by 1"
+   },
+   "result": "named | count_star() | sum(usable) | sum(n_inst) | sum(n_split) | sum(n_cite) | sum(times_sampled) | wide | wide_inst\nFalse | 90552 | 33632993 | 14933972 | 16643619 | 2055402 | 133740 | 4107 | 9012079\nTrue | 5900 | 25186580 | 12238498 | 9730913 | 3217169 | 58228 | 2579 | 11693808"
+  },
+  {
+   "turn": 1,
+   "call": 2,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "origin='NAMED' and kind='INST' and goal_width>=300"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 276 | 4.163 | 0.01449 | 0.1232 | 6.622 | 52\nround 1 | 276 | 3.902 | 0.01449 | 0.1087 | 7.028 | 66\nround 2 | 276 | 3.848 | 0.02174 | 0.1014 | 6.971 | 60\nround 3 | 276 | 3.903 | 0.01087 | 0.0942 | 7.382 | 71.5"
+  },
+  {
+   "turn": 1,
+   "call": 3,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 167 | 6.687 | 0 | 0.05988 | 13.96 | 1308\nround 1 | 167 | 5.309 | 0.05988 | 0.2036 | 10.25 | 334\nround 2 | 167 | 5.187 | 0.03593 | 0.2275 | 10.91 | 312\nround 3 | 167 | 4.641 | 0.05389 | 0.2395 | 9.758 | 151"
+  },
+  {
+   "turn": 2,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1923,
+    "cache_creation_input_tokens": 1378,
+    "cache_read_input_tokens": 17637
+   },
+   "seconds": 22.1,
+   "thinking": "I'm comparing the sample counts: about 58k drawn from named theorems against about 134k helpers, roughly 192k total. The named share of usable decisions works out to about 43%, yet the draws leaned toward named theorems in early rounds and fell off later, so I'm unsure whether the sampling is uniform per decision or per theorem.\n\nI'm checking whether the draws are uniform per decision or per theorem. If a theorem is picked first and then one decision from it, NAMED theorems would make up only about 6% of draws, even though they hold about 43% of usable decisions. That would fit the per-round NAMED shares I've been seeing. The next round's repair rule, which samples inside NAMED theorems, would push that share back up.\n\nI'm looking at how to weight theorems for the wide-goal NAMED INST draws, since the pool doesn't record per-decision width and only gives max_width. Weighting by decision count would favour very large proofs, so I want to check the distribution of max_width, n_inst and decision counts before settling on a rule.\n\nI'm working out a rule for NAMED theorems with max_width of 300 or more, weighting them by something like sqrt(usable decisions) so the largest proofs don't dominate. I'll check the predicted top-10 gain for that slice, since the earlier kind-only approach hurt and the main problem looks like kind choice rather than rank within INST.\n\nI'm weighing whether a second rule should target real-lemma NAMED CITE draws, since the earlier CITE-only variant made the slice worse relative to the comparison set.\n\nI'm weighing whether NAMED theorems with real lemma citations should get their own sampling rule, weighted by the square root of their real citation count so the largest proofs don't dominate. Both rules would draw from NAMED theorems, but they target different slices, so the overlap check should still hold.\n\nI'm going to look at how the NAMED theorems are distributed by their max width, their instance counts, and their decision totals before deciding whether the second rule should be weighted differently."
+  },
+  {
+   "turn": 2,
+   "call": 4,
+   "tool": "query_pool",
+   "input": {
+    "query": "select case when max_width<100 then 'a<100' when max_width<300 then 'b<300' when max_width<1000 then 'c<1000' else 'd>=1000' end wb, count(*), sum(usable), sum(n_inst), sum(n_cite), sum(n_cite-synthetic_cites) real_cites, sum(times_sampled), median(usable), max(usable), median(tree_depth) from pool where origin='NAMED' group by 1 order by 1"
+   },
+   "result": "wb | count_star() | sum(usable) | sum(n_inst) | sum(n_cite) | real_cites | sum(times_sampled) | median(usable) | max(usable) | median(tree_depth)\na<100 | 1698 | 142922 | 56959 | 24557 | 17400 | 5386 | 67 | 700 | 61\nb<300 | 1623 | 1033638 | 487731 | 155538 | 77877 | 10112 | 464 | 4543 | 254\nc<1000 | 1960 | 9570621 | 4616066 | 1286168 | 597893 | 24576 | 3458 | 30158 | 736\nd>=1000 | 619 | 14439399 | 7077742 | 1750906 | 827730 | 18154 | 2.075e+04 | 184612 | 1762"
+  },
+  {
+   "turn": 3,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 996,
+    "cache_creation_input_tokens": 2199,
+    "cache_read_input_tokens": 19015
+   },
+   "seconds": 13.2,
+   "thinking": "I'm noting that the sampling counts differ a lot between theorems: about 3 per theorem when the count is under 100, and about 29 when it's 1000 or more. So it isn't purely per theorem, and it might scale with something like the square root of the citation count. Next I'm looking at the 218 decisions across 57 groups where the goal width is at least 300, since those wide goals seem to show up deep in long proofs.\n\nI'm weighting the wide-goal decisions by the square root of usable instances, scaled by how much of each theorem's depth sits past the 300-width mark. That keeps any single theorem from taking more than about 1% of draws. I'll also check whether the human-picks-INST versus model-picks-CITE split stays natural when every wide-goal decision is included.\n\nI'm working out whether the wide-goal NAMED decisions can be given more exposure without overweighting any one theorem, and estimating that the current uniform sampling gives them only a few percent of draws. Round 1's drop in top-10 accuracy suggests the CITE-only draws may be pushing the model toward CITE, so I'm wondering whether the slice problem is fixable at all, with moderate confidence it is.\n\nChecking the pool's columns to see what's available for weighting."
+  },
+  {
+   "turn": 3,
+   "call": 5,
+   "tool": "query_pool",
+   "input": {
+    "query": "select column_name, data_type from information_schema.columns where table_name in ('pool','weakness','lemma') order by table_name"
+   },
+   "result": "column_name | data_type\npart | VARCHAR\nlemma | INTEGER\nname | VARCHAR\nsynthetic | BOOLEAN\nis_def | BOOLEAN\ncites_part | INTEGER\ncites_all | INTEGER\nroot_width | INTEGER\npart_lemmas | BIGINT\nsession | VARCHAR\npart_depth | INTEGER\norigin | VARCHAR\ndecisions | INTEGER\nusable | INTEGER\nn_inst | INTEGER\nn_cite | INTEGER\nn_cut | INTEGER\nn_split | INTEGER\ntree_depth | INTEGER\npart | VARCHAR\nmax_width | INTEGER\nlemmas_cited | INTEGER\nsynthetic_cites | INTEGER\nmin_lemma_freq | INTEGER\nstyle | VARCHAR\nn_methods | INTEGER\nprf_lines | INTEGER\nassumes | INTEGER\niff | INTEGER\neq | INTEGER\nquant | INTEGER\nstmt_len | INTEGER\ngroup_kind | VARCHAR\nn_users | INTEGER\ntimes_sampled | BIGINT\nclaim | VARCHAR\nname | VARCHAR\nwhere_sql | VARCHAR\nmetric | VARCHAR"
+  },
+  {
+   "turn": 4,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 301,
+    "cache_creation_input_tokens": 1428,
+    "cache_read_input_tokens": 21214
+   },
+   "seconds": 4.6,
+   "thinking": "I'm going to pull slice_history for NAMED INST at widths 100–300 and ≥300, and for NAMED CITE at wide widths, to see what's going on. I also want to check whether the helper's wide INST results improved, and look at NAMED INST overall. A few more slice_histories should cover it."
+  },
+  {
+   "turn": 4,
+   "call": 6,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "origin='NAMED' and kind='INST' and goal_width<300"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 586 | 2.449 | 0.1126 | 0.5051 | 4.209 | 9\nround 1 | 586 | 2.314 | 0.1246 | 0.5 | 3.966 | 9.5\nround 2 | 586 | 2.285 | 0.1348 | 0.5256 | 3.689 | 9\nround 3 | 586 | 2.346 | 0.128 | 0.4761 | 3.813 | 11"
+  },
+  {
+   "turn": 4,
+   "call": 7,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "origin='NAMED' and kind='CITE' and goal_width>=300"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 75 | 7.064 | 0 | 0.04 | 13.26 | 1928\nround 1 | 75 | 4.881 | 0.04 | 0.24 | 8.575 | 132\nround 2 | 75 | 4.642 | 0.06667 | 0.2667 | 8.653 | 65\nround 3 | 75 | 4.086 | 0.09333 | 0.3067 | 7.841 | 28"
+  },
+  {
+   "turn": 4,
+   "call": 8,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "origin<>'NAMED' and kind='INST' and goal_width>=300"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 23 | 3.512 | 0.1739 | 0.4348 | 6.314 | 27\nround 1 | 23 | 3.447 | 0.2174 | 0.3478 | 6.631 | 56\nround 2 | 23 | 3.429 | 0.2609 | 0.3913 | 6.525 | 61\nround 3 | 23 | 3.204 | 0.2174 | 0.3478 | 6.435 | 32"
+  },
+  {
+   "turn": 5,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1627,
+    "cache_creation_input_tokens": 971,
+    "cache_read_input_tokens": 22642
+   },
+   "seconds": 17.1,
+   "thinking": "So the comparison mostly comes down to the helper's narrow INST decisions plus the NAMED narrow ones, since the helper's wide INST count is only 23. In wide NAMED goals, CITE seems to have gotten more likely: the model learned to prefer CITE there, taking probability away from INST. If I trained on full loss over wide NAMED theorems, I'd be training INST decisions there as well, and INST makes up about 49% of NAMED decisions against roughly 12% for CITE.\n\nI'm weighing a rule that trains full loss on NAMED theorems weighted by real citations. The earlier CITE-only version hurt the comparison badly, and with full loss the CITE share of draws is smaller, so the effect should be milder. Still, the helper's CITE gains are what keep the gap near two, so I'm not sure the result will move much. I'd guess the top-10 slice score lands around 0.19, with fairly low confidence.\n\nI'm thinking about whether to target smaller NAMED theorems where real citations make up a large share of decisions, since those would push the CITE share up without drawing only CITE decisions. Filtering by the ratio of real citations to usable decisions could work, and rare lemmas might help too. Two NAMED rules together could put a lot more of the draws on NAMED theorems, which could hurt the helper cells.\n\nI'm weighing whether to submit a second rule that draws on NAMED theorems with a high share of real citations. The earlier CITE-only version hurt the comparison, though the non-synthetic NAMED slice did improve last round, so I'd put my confidence near 0.2. If it does harm the NAMED kind check, it would weaken both of my rules, and that risk is the main thing I'm still weighing.\n\nThe real-cite ratio among NAMED theorems still has to be checked, since a rule that selects small proofs by that ratio would push CITE probability up in narrow goals, which sits better beside the wide-goal INST rule than a CITE push in all NAMED goals would. Let me look at how that ratio is distributed."
+  },
+  {
+   "turn": 5,
+   "call": 9,
+   "tool": "query_pool",
+   "input": {
+    "query": "select case when max_width<100 then 'a<100' when max_width<300 then 'b<300' when max_width<1000 then 'c<1000' else 'd>=1000' end wb, count(*) n, sum(case when (n_cite-synthetic_cites)>=3 then 1 else 0 end) n_real3, avg((n_cite-synthetic_cites)*1.0/nullif(usable,0)) real_ratio, avg(n_inst*1.0/nullif(usable,0)) inst_ratio, avg(n_split*1.0/nullif(usable,0)) split_ratio, avg(times_sampled*1.0/usable) samp_rate from pool where origin='NAMED' group by 1 order by 1"
+   },
+   "result": "wb | n | n_real3 | real_ratio | inst_ratio | split_ratio | samp_rate\na<100 | 1698 | 1511 | 0.1599 | 0.3494 | 0.4519 | 0.1034\nb<300 | 1623 | 1623 | 0.0951 | 0.4483 | 0.4059 | 0.01528\nc<1000 | 1960 | 1960 | 0.06759 | 0.4753 | 0.3939 | 0.004129\nd>=1000 | 619 | 619 | 0.05876 | 0.4909 | 0.3852 | 0.001613"
+  },
+  {
+   "turn": 6,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 609,
+    "cache_creation_input_tokens": 1836,
+    "cache_read_input_tokens": 23613
+   },
+   "seconds": 7.5,
+   "thinking": "I'm weighing how to set the weight for the rule covering goals with max_width of at least 300, thinking it might be tied to each theorem's share of draws and the fraction of decisions that land on wide goals.\n\nI'm settling on a weight of sqrt(usable) times (1 - 300/max_width) for wide NAMED goals, and leaving narrow ones out so the comparison stays clean. I also want to confirm that the SPLIT top-1 of 0.98 isn't hurt by dropping it."
+  },
+  {
+   "turn": 6,
+   "call": 10,
+   "tool": "query_pool",
+   "input": {
+    "query": "with w as (select *, case when origin='NAMED' and max_width>=300 then sqrt(usable)*(1-300.0/max_width) else 0 end as wt from pool) select count(*) filter (where wt>0) n, max(wt)/sum(wt) maxshare, sum(wt*n_inst/usable)/sum(wt) inst_frac, sum(wt*n_cite/usable)/sum(wt) cite_frac, sum(wt*n_split/usable)/sum(wt) split_frac, sum(wt*(1-300.0/max_width))/sum(wt) approx_wide_frac from w where wt>0"
+   },
+   "result": "n | maxshare | inst_frac | cite_frac | split_frac | approx_wide_frac\n2576 | 0.003064 | 0.4864 | 0.1274 | 0.3862 | 0.6732"
+  },
+  {
+   "turn": 7,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 831,
+    "cache_creation_input_tokens": 684,
+    "cache_read_input_tokens": 25449
+   },
+   "seconds": 9.9,
+   "thinking": "I'm weighing how to sample named theorems for the real-lemma cite rule: sqrt of real cites would favour large proofs, while a weight based on the real-to-usable ratio would favour small proofs, which are already well sampled. Lemma diversity is the concern I'm keeping in view.\n\nI'm checking whether weighting toward proofs with a high real-cite ratio would give enough CITE exposure, since my earlier estimate suggests this rule would get fewer real CITE decisions than the one that failed. That makes me doubt it will work well. I'm going to look at which NAMED theorems have a real-cite ratio above 0.3, and I'll split the diagnostic slice by claim_tree_depth to see where those decisions actually come from."
+  },
+  {
+   "turn": 7,
+   "call": 11,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic and claim_tree_depth<100"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 56 | 5.375 | 0 | 0.08929 | 12.58 | 270.5\nround 1 | 56 | 4.076 | 0.08929 | 0.2679 | 8.899 | 133\nround 2 | 56 | 4.043 | 0.05357 | 0.3036 | 9.785 | 134\nround 3 | 56 | 3.767 | 0.05357 | 0.3036 | 9.366 | 121.5"
+  },
+  {
+   "turn": 7,
+   "call": 12,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin='NAMED' and not lemma_synthetic and claim_tree_depth>=100"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 111 | 7.349 | 0 | 0.04505 | 14.66 | 4346\nround 1 | 111 | 5.931 | 0.04505 | 0.1712 | 10.93 | 681\nround 2 | 111 | 5.765 | 0.02703 | 0.1892 | 11.48 | 655\nround 3 | 111 | 5.082 | 0.05405 | 0.2072 | 9.956 | 208"
+  },
+  {
+   "turn": 7,
+   "call": 13,
+   "tool": "slice_history",
+   "input": {
+    "where_sql": "kind='CITE' and origin<>'NAMED' and not lemma_synthetic"
+   },
+   "result": "model | decisions | rank (mean ln(1+rank_in_kind), lower is better) | top1 | top10 | nll | median_rank\nround 0 | 230 | 2.842 | 0.1174 | 0.6043 | 6.127 | 3\nround 1 | 230 | 2.51 | 0.2739 | 0.6435 | 5.71 | 3\nround 2 | 230 | 2.423 | 0.2913 | 0.6261 | 5.102 | 2\nround 3 | 230 | 2.162 | 0.2609 | 0.6783 | 4.667 | 2"
+  },
+  {
+   "turn": 8,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1361,
+    "cache_creation_input_tokens": 1505,
+    "cache_read_input_tokens": 26133
+   },
+   "seconds": 14.9,
+   "thinking": "Most of the proofs here are deep, at 100 or more steps, and the deep named ones show a real cite ratio of about 6%. Those same deep named proofs are what the first rule tends to pick, since wide theorems correlate with depth. I'm wondering whether overlapping draws across rules matter, given the slices are distinct, though it's harder to tell which rule did what when the draws overlap heavily. Maybe a single combined approach where the first rule draws wide named theorems would be cleaner.\n\nI'm weighing whether to draw the wide named theorems in a single combined rule, and comparing a few weighting schemes for the real-cite fraction. Rule 2 could weight NAMED theorems by their real cites, since the NAMED gap seems to persist even after controlling for lemma frequency. The evidence points to the CITE-only rule having failed, and a full-loss rule giving less CITE, so I'm at about 0.15 confidence that this is worth submitting.\n\nI'm weighing a rule that favours narrow NAMED goals with many CITE draws, and whether it might push NAMED kind_nll up again. I'm considering a different design that targets lemmas that are rarely cited, though that may also undo the comparison improvement.\n\nI'm now working out the composition of the sample under a square-root weight on real citations among the NAMED theorems."
+  },
+  {
+   "turn": 8,
+   "call": 14,
+   "tool": "query_pool",
+   "input": {
+    "query": "with w as (select *, case when origin='NAMED' and n_cite-synthetic_cites>0 then sqrt(n_cite-synthetic_cites) else 0 end as wa, case when origin='NAMED' and n_cite-synthetic_cites>0 then (n_cite-synthetic_cites)*1.0/sqrt(usable) else 0 end as wb from pool) select count(*) filter (where wa>0) n, max(wa)/sum(wa) maxa, sum(wa*(n_cite-synthetic_cites)/usable)/sum(wa) real_a, sum(wa*n_inst/usable)/sum(wa) inst_a, max(wb)/sum(wb) maxb, sum(wb*(n_cite-synthetic_cites)/usable)/sum(wb) real_b, sum(wb*n_inst/usable)/sum(wb) inst_b, sum(wb*case when tree_depth>=100 then 1 else 0 end)/sum(wb) deep_b, sum(wa*case when tree_depth>=100 then 1 else 0 end)/sum(wa) deep_a from w"
+   },
+   "result": "n | maxa | real_a | inst_a | maxb | real_b | inst_b | deep_b | deep_a\n5885 | 0.001232 | 0.07423 | 0.4688 | 0.001096 | 0.08109 | 0.4605 | 0.9117 | 0.9401"
+  },
+  {
+   "turn": 9,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 3051,
+    "cache_creation_input_tokens": 1462,
+    "cache_read_input_tokens": 27638
+   },
+   "seconds": 31.9,
+   "thinking": "I'm estimating how many real CITE and named-CITE draws the rule would produce, and comparing that against the uniform baseline. Under the uniform assumption the named slice is much smaller, so the change should roughly triple it, though the earlier CITE-only rule at 10% still left the slice lagging the comparison.\n\nI'm weighing whether a CITE-enriched weighting for rule 2 would help, but it risks pulling CITE into the NAMED slice, which the weakness card already flags. I'm leaning toward submitting rule 1 at around 0.3 confidence, and I'm still unsure whether rule 2 is worth the cost. It would add NAMED full-loss data, though its slice effect is hard to predict, and the earlier comparison drift suggests a \"harmful\" verdict could come up again.\n\nI'm going to drop the idea of a second CITE-focused rule, since more data may not close the relative gap against helper CITE. The NAMED slice has improved in absolute terms, though, so I'll consider a narrower rule 2 that restricts NAMED proofs to those with narrow width and weights by real cites over the square root of usable examples.\n\nI'm weighing whether a narrower second rule would help without hurting the narrow NAMED INST comparison, since anything that boosts those cases would hide the rule's effect. Overlapping with rule 1's theorems would help the slice, though the kind check halves the benefit for both anyway, so I'm still undecided on rule 2.\n\nI'm weighing whether a second rule focused on wide NAMED proofs would muddy the attribution, since it would draw from the same set as rule 1. Still, if the NAMED INST kind check improves, that would count as success, so I'm leaning toward keeping it in the mix despite the overlap.\n\nI'm settling on a second rule that weights all NAMED theorems by real cites over the square root of usable examples, aiming for at least 0.3 on the slice with low confidence around 0.15. For rule 1 I'm expecting the top-10 slice to rise to about 0.19 from 0.142, and the NAMED SPLIT guard should hold since it sits near 0.99.\n\nI'm weighing the kind balance for the wide NAMED goals, where INST makes up about half of the draws. The model should pick up the INST prior from that mix, though it currently tends to choose CITE first in most of the cases.\n\nI'm going to submit the first rule with a top-10 slice target near 0.19, and I'm settling on a second rule that weights all NAMED theorems by real cites over the square root of usable examples. Rule 2's confidence stays low, around 0.15, while rule 1 sits closer to 0.25.\n\nChecking the numbered step."
+  },
+  {
+   "turn": 9,
+   "call": 15,
+   "tool": "submit_rule",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 then sqrt(usable)*(1-300.0/max_width) else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.19,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.25,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and the very wide goals (>=300 formulas) occur only deep inside the largest NAMED proofs, which have been sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws that did happen were CITE-only or INST-only (kind-restricted), and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing the natural mix of those goals, where INST is ~49% of decisions, SPLIT ~39%, CITE ~13%. Drawing NAMED theorems with max_width>=300 (2576 theorems), weighted by sqrt(usable) times (1-300/max_width) as a proxy for the share of their decisions that sit in wide goals (~2/3), with the full loss over all moves, gives the model many wide-goal decisions in their natural kind mix, which should move kind probability back toward INST there and raise top10 among all moves; it also trains the in-kind ranking on goals with tens of thousands of INST candidates. Comparison (narrower NAMED INST and helper INST) is not drawn by this rule. Risk: the in-kind rank in such huge candidate sets may be the binding limit (rank barely moved over the rounds), so top10 may move less than 0.03."
+   },
+   "result": "REFUSED by the smoke test: GPU memory peaked at 25.54 GB (limit 24 GB)"
+  },
+  {
+   "turn": 10,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 252,
+    "cache_creation_input_tokens": 3093,
+    "cache_read_input_tokens": 29100
+   },
+   "seconds": 4.7,
+   "thinking": "I'm worried the proofs are getting too large, since wide goals with tens of thousands of candidates are eating memory. I'm considering capping it, maybe excluding the extreme widths above 3000, and I want to check how max_width is distributed first."
+  },
+  {
+   "turn": 10,
+   "call": 16,
+   "tool": "query_pool",
+   "input": {
+    "query": "select case when max_width<500 then 'a300-500' when max_width<1000 then 'b500-1000' when max_width<2000 then 'c1-2k' when max_width<4000 then 'd2-4k' else 'e>=4k' end b, count(*), sum(usable), max(max_width) from pool where origin='NAMED' and max_width>=300 group by 1 order by 1"
+   },
+   "result": "b | count_star() | sum(usable) | max(max_width)\na300-500 | 936 | 2055585 | 499\nb500-1000 | 1024 | 7515036 | 998\nc1-2k | 581 | 12050792 | 1985\nd2-4k | 35 | 2135079 | 3967\ne>=4k | 3 | 253528 | 4527"
+  },
+  {
+   "turn": 11,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 457,
+    "cache_creation_input_tokens": 376,
+    "cache_read_input_tokens": 32193
+   },
+   "seconds": 5.3,
+   "thinking": "I'm weighing whether to cap max_width below 1500, since the widest goals likely drive the memory peaks, and I'm checking how the weighting factor treats wider goals. I'm leaning toward a range of 300 to 1500 with sqrt(usable) times (1 - 300/max_width) as the weight, though memory is still coming out at 25.5 against a target of 24.\n\nI'm trying a tighter cap of max_width under 1200, since most goal widths seem to fall between 300 and 1000, and memory is still just above the 24 target."
+  },
+  {
+   "turn": 11,
+   "call": 17,
+   "tool": "query_pool",
+   "input": {
+    "query": "with w as (select *, case when origin='NAMED' and max_width>=300 and max_width<1200 then sqrt(usable)*(1-300.0/max_width) else 0 end as wt from pool) select count(*) filter (where wt>0) n, max(wt)/sum(wt) maxshare, sum(wt*n_inst/usable)/sum(wt) inst_frac, sum(wt*n_cite/usable)/sum(wt) cite_frac, sum(wt*(1-300.0/max_width))/sum(wt) approx_wide_frac, sum(wt*max_width)/sum(wt) avg_mw from w where wt>0"
+   },
+   "result": "n | maxshare | inst_frac | cite_frac | approx_wide_frac | avg_mw\n2233 | 0.002168 | 0.485 | 0.1316 | 0.6018 | 837.4"
+  },
+  {
+   "turn": 12,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 942,
+    "cache_creation_input_tokens": 531,
+    "cache_read_input_tokens": 32569
+   },
+   "seconds": 8.5
+  },
+  {
+   "turn": 12,
+   "call": 18,
+   "tool": "submit_rule",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<1200 then sqrt(usable)*(1-300.0/max_width) else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.19,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.25,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws that did happen were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems with 300<=max_width<1200 (2233 theorems; the widest ones are excluded because they broke the 24 GB memory limit), weighted by sqrt(usable)*(1-300/max_width) as a proxy for the share of their decisions in wide goals (~60%), with the full loss over all moves, gives many wide-goal decisions in their natural kind mix. That should move kind probability back toward INST there and raise top10 among all moves, and also train in-kind ranking over tens of thousands of INST candidates. The comparison (narrower NAMED INST, helper INST) is drawn much less by this rule. Risk: the in-kind rank in such huge candidate sets may be the binding limit (in-kind rank barely moved over the rounds), the slice's widest goals (>=1200) are not drawn, and with 218 decisions in 57 groups the interval is wide, so a real but small gain may come out unclear."
+   },
+   "result": "REFUSED by the smoke test: 2.60 s per step against 1.60 s in the last round (limit 1.5x)"
+  },
+  {
+   "turn": 13,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1075,
+    "cache_creation_input_tokens": 987,
+    "cache_read_input_tokens": 33100
+   },
+   "seconds": 11.8,
+   "thinking": "The slowdown traces back to how wide goals get weighted: the sqrt(usable) emphasis pushes too many draws toward big proofs, and a 20% share of wide-goal draws made things 1.6x slower. I'm considering dropping that emphasis, capping max_width lower (under 800), and using a constant weight per theorem, while weighing how much drawing from wide goals is actually worth keeping\n\nI'm now trying a narrower width range of 300 to 700 and a flat weight for anything under 800, since the average width sits around 550 and decisions are spread fairly evenly across each theorem, which means plenty of narrow ones too."
+  },
+  {
+   "turn": 13,
+   "call": 19,
+   "tool": "submit_rule",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<800 then 1.0 else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.18,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.2,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural kind mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems whose widest goal has 300-800 formulas (flat weight per theorem; wider/larger proofs broke the memory and speed limits in the smoke test), with the full loss over all moves, gives decisions in moderately wide NAMED goals in their natural kind mix, which should move kind probability back toward INST past width 300 and raise top10 among all moves. Lower confidence than before: the cap means the widest goals of the slice are not drawn and only part of each drawn theorem's decisions are at width>=300, so the extra exposure to the slice's goals is modest; the comparison (narrower NAMED INST) also gets some of these draws; and the interval over 57 groups is wide."
+   },
+   "result": "ACCEPTED as named_wide_fullmix: {\"claims_with_weight\": 1604, \"effective_claims\": 1604, \"largest_claim_share\": 0.0006234413965087283, \"full_loss_share\": 1.0, \"draws_by_kind\": {\"INST\": 0.4725, \"SPLIT\": 0.3966, \"CITE\": 0.1309}, \"named_draws_by_kind\": {\"INST\": 0.4725, \"SPLIT\": 0.3966, \"CITE\": 0.1309}}. Smoke test (30 steps): GPU peak 8.86 GB, 1.59 s per step."
+  },
+  {
+   "turn": 14,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 378,
+    "cache_creation_input_tokens": 1282,
+    "cache_read_input_tokens": 34087
+   },
+   "seconds": 6.5,
+   "thinking": "Flat weighting gave the same 1.59 s speed as before, so I'm wondering whether a wider range would help. The earlier slowdown came from the sqrt(usable) emphasis, so I'm considering a flat 300-1200 weighting, which might bring it down to around 1.8 s. Withdrawing and resubmitting costs some calls, but I think it's worth it.\n\nI'm thinking about whether a wider weight range or a different weighting could help, and I'd need to withdraw and resubmit to test it. I'm also wondering whether a second submission with the same weakness would count against the two-new-rule limit."
+  },
+  {
+   "turn": 14,
+   "call": 20,
+   "tool": "drop_rule",
+   "input": {
+    "rule": "named_wide_fullmix",
+    "reason": "Accepted version is fast (1.59 s/step); trying a version reaching wider goals (max_width up to 1200, flat per theorem) that still stays within the speed limit, to cover more of the slice."
+   },
+   "result": "dropped"
+  },
+  {
+   "turn": 15,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 839,
+    "cache_creation_input_tokens": 386,
+    "cache_read_input_tokens": 35369
+   },
+   "seconds": 7.0
+  },
+  {
+   "turn": 15,
+   "call": 21,
+   "tool": "submit_rule",
+   "input": {
+    "name": "named_wide_fullmix",
+    "weakness": "NAMED INST in very wide goals (>=300 formulas): model prefers CITE/SPLIT",
+    "weight_sql": "case when origin='NAMED' and max_width>=300 and max_width<1200 then 1.0 else 0 end",
+    "prediction": {
+     "slice_sql": "origin='NAMED' and kind='INST' and goal_width>=300",
+     "metric": "top10",
+     "at_least": 0.18,
+     "guard": {
+      "slice_sql": "origin='NAMED' and kind='SPLIT'",
+      "metric": "top1",
+      "max_drop": 0.02
+     }
+    },
+    "confidence": 0.22,
+    "hypothesis": "Uniform sampling here is per theorem, so NAMED theorems (6% of the pool, 43% of usable decisions) get only ~6% of uniform draws, and very wide goals (>=300 formulas) occur only deep inside large NAMED proofs, sampled at ~0.002-0.004 draws per decision. In rounds 1-3 the NAMED draws were CITE-only or INST-only, and NAMED CITE in wide goals improved strongly (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4): the model learned 'in wide NAMED goals, CITE' without seeing those goals' natural kind mix (INST ~49%, SPLIT ~38%, CITE ~13%). Drawing NAMED theorems whose widest goal has 300-1200 formulas (flat weight per theorem; size-weighted versions broke the memory/speed limits), with the full loss over all moves, gives decisions in wide NAMED goals in their natural kind mix, which should move kind probability back toward INST past width 300 and raise top10 among all moves. Modest confidence: goals wider than 1200 are not drawn, only part of each drawn theorem's decisions are at width>=300, the comparison (narrower NAMED INST) also gets some of these draws, in-kind rank over tens of thousands of candidates may be the binding limit, and the interval over 57 groups is wide."
+   },
+   "result": "ACCEPTED as named_wide_fullmix: {\"claims_with_weight\": 2236, \"effective_claims\": 2236, \"largest_claim_share\": 0.000447227191413238, \"full_loss_share\": 1.0, \"draws_by_kind\": {\"INST\": 0.4774, \"SPLIT\": 0.3922, \"CITE\": 0.1304}, \"named_draws_by_kind\": {\"INST\": 0.4774, \"SPLIT\": 0.3922, \"CITE\": 0.1304}}. Smoke test (30 steps): GPU peak 11.4 GB, 1.64 s per step."
+  },
+  {
+   "turn": 16,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 513,
+    "cache_creation_input_tokens": 1045,
+    "cache_read_input_tokens": 35755
+   },
+   "seconds": 6.1,
+   "thinking": "I'm settling on how to weight the named real-cite rule: something roughly flat to keep it fast, scaled by the real-cite ratio, and leaving out the wide proofs with max_width of 1200 or more. That would mean weighting by real cites minus synthetic ones over the usable count, only for narrower proofs. It would lean toward small proofs, where the diagonal slice is only a third.\n\nI'm weighing a flat weight on named proofs that have at least one real citation, or a weight based on the square root of the real-cite ratio instead."
+  },
+  {
+   "turn": 16,
+   "call": 22,
+   "tool": "query_pool",
+   "input": {
+    "query": "with w as (select *, case when origin='NAMED' and max_width<1200 and n_cite-synthetic_cites>0 then (n_cite-synthetic_cites)*1.0/usable else 0 end as wt from pool) select count(*) filter (where wt>0) n, max(wt)/sum(wt) maxshare, sum(wt*wt)/sum(wt) real_frac, sum(wt*n_inst/usable)/sum(wt) inst_frac, sum(wt*case when tree_depth>=100 then 1 else 0 end)/sum(wt) deep, sum(wt*case when max_width>=300 then 1 else 0 end)/sum(wt) wide from w where wt>0"
+   },
+   "result": "n | maxshare | real_frac | inst_frac | deep | wide\n5542 | 0.00174 | 0.1531 | 0.3871 | 0.5669 | 0.2591"
+  },
+  {
+   "turn": 17,
+   "stop_reason": "tool_use",
+   "usage": {
+    "input_tokens": 2,
+    "output_tokens": 1715,
+    "cache_creation_input_tokens": 579,
+    "cache_read_input_tokens": 36800
+   },
+   "seconds": 17.8,
+   "thinking": "I'm estimating that the real CITE share of 15% becoming 20% means about 3% of draws, roughly 1900 real NAMED CITE decisions per round. The earlier CITE-only rule gave about 6400 and failed on relative terms, so my confidence here is low, around 0.12. The rule also pushes CITE into NAMED, where the INST fraction drops to 39% against a natural 49%, which could weaken the NAMED INST kind check.\n\nI'm weighing whether rule 2 is worth adding at all, since its CITE emphasis could push down NAMED INST kind performance and drag rule 1 down with it. The data probably can't close the relative gap, so I'm leaning toward skipping it and explaining why.\n\nI'm considering whether a lemma-level angle could help, targeting the NAMED real cites of lemmas that helpers rarely cite, but uniform helper CITE is dominated by frequent lemmas, so per-theorem draws can't fix that efficiently. A low-confidence rule costs little in the record, yet the risk to rule 1 through the kind-check guard is real, and the slice check would likely flag it as harmful again, so I'm leaning toward skipping it."
+  },
+  {
+   "turn": 17,
+   "call": 23,
+   "tool": "finish",
+   "input": {
+    "summary": "Submitted 1 rule. Skipped the second weakness on purpose.\n\n1) named_wide_fullmix (accepted, confidence 0.22), for the weakness \"NAMED INST in very wide goals\". Weight: 1.0 for each NAMED theorem whose widest goal has 300 to 1200 formulas (2236 theorems), 0 otherwise. Every move of a drawn theorem is trained (full loss), in its natural mix: INST 48%, SPLIT 39%, CITE 13%.\nHypothesis: uniform sampling picks theorems, not decisions. So NAMED theorems get only about 6% of draws even though they hold 43% of the decisions, and their wide goals are barely sampled. Earlier rounds' NAMED draws were CITE-only or INST-only. Over those rounds, NAMED CITE in wide goals improved (top10 0.04 -> 0.31) while NAMED INST in wide goals got worse (top10 0.12 -> 0.09, nll 6.6 -> 7.4). That fits the model learning \"pick CITE in wide NAMED goals\" without seeing the natural mix of moves there. Training wide NAMED goals in their natural mix should shift probability back toward INST.\nPrediction: top10 of NAMED INST with goal_width >= 300 reaches 0.18 (now 0.142). Guard: NAMED SPLIT top1 falls by at most 0.02.\nTwo earlier versions were refused by the trial run. Weighting by sqrt(usable) up to max_width 1200 ran 2.60 s/step against a 1.5x limit on 1.60 s, and with no width cap it needed 25.5 GB (limit 24). The flat weight runs at 1.64 s/step and peaks at 11.4 GB.\nConfidence is low for four reasons:\n- the slice's goals wider than 1200 are not drawn;\n- only part of each drawn theorem's decisions are in wide goals;\n- the comparison (narrower NAMED INST) also gets some of these draws;\n- ranking among tens of thousands of INST candidates may be the real limit, and the interval over 57 groups is wide.\n\n2) No rule for \"NAMED CITE of a real library lemma\". Last round's CITE-only NAMED rule cut the slice's rank by 0.26, but helper CITE improved by 0.54 and the rule was judged harmful. A full-loss rule would give fewer NAMED CITE examples (about 15% of its draws are real-lemma CITEs), so it would likely fail the relative check the same way. Its CITE-heavy mix could also hurt the NAMED INST kind choice, which is already marked harmed. That would halve the share of every rule drawing NAMED theorems, including named_wide_fullmix. Absolute training is already improving this slice (rank 6.7 -> 4.6); the gap to helper CITE has stayed at about 2."
+   },
+   "result": "stage ended"
+  }
+ ],
+ "usage": {
+  "requests": 17,
+  "input_tokens": 36,
+  "output_tokens": 17618,
+  "cache_creation_input_tokens": 37379,
+  "cache_read_input_tokens": 452314
+ },
+ "cost_usd": 0.6299,
+ "tool_calls": 23,
+ "error": null,
+ "seconds": 548.9
+}
