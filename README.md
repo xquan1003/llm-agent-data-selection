@@ -39,7 +39,7 @@ was found and accepted by the checker.
 | `baselines/curriculum_full.py` | Training of the uniform baselines on the same round schedule (`--method uniform --seed 0/1/2`). |
 | `eval/` | `build_split.py` (the grouped train/diagnosis/selection/test split) and `eval_test.py` (proof search over the test claims). |
 | `data/` | The split (`split.tsv.gz`) and claim tags (`claims_tags.csv.gz`). |
-| `test_eval/` | Held-out evaluation: the test sample (`test.parquet`), step scoring (`score_test.py`, `compare_steps.py`, `scores/`), proof search (`search.sh`, `compare_search.py`), and per-claim search results: `search/` for the Hard-Negative model with and without the INST prior, `search_baselines/` for all other models. |
+| `test_eval/` | Held-out evaluation: the test sample (`test.parquet`), step scoring (`score_test.py`, `compare_steps.py`, `scores/`; `table2.py` prints the paper's Table 2 from `scores/`, needs duckdb), proof search (`search.sh`, `compare_search.py`), and per-claim search results: `search/` for the Hard-Negative model with and without the INST prior, `search_baselines/` for all other models. |
 | `inst_prior/` | The INST recency prior (`inst_prior.py`), its tuning on the selection split (`tune_inst_prior.py`, `dump_inst_scores.py`, `inst_prior_check.py`), the analysis behind it (`inst_anatomy.py`), and the patch that adds it to search (`inst_prior_search.patch`). |
 | `patches/aifol-1116.patch` | Our patch to `ai-fol`: split-aware held-out claims and weighted sampling. |
 
